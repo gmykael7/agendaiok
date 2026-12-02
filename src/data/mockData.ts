@@ -20,6 +20,7 @@ export const INITIAL_ORG: Organization = {
   closed_periods: [],
   tv_enabled: false,
   tv_paid_enabled: false,
+  whatsapp_paid_enabled: false,
   tv_media_type: 'institutional',
   tv_visual_mode: 'brand_products_queue',
   tv_animations: true,

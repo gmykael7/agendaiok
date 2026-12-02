@@ -18,7 +18,7 @@ import {
   updateSuperAdminTenant 
 } from '../services/superAdmin';
 import { getClientBookingUrl, getTvDisplayUrl } from '../config/urls';
-import { TEAM_PLAN_PRICE_LABEL } from '../utils/tenantPlan';
+import { TEAM_PLAN_PRICE_LABEL, WHATSAPP_ADDON_PRICE_LABEL } from '../utils/tenantPlan';
 import { AppThemeMode, applyAppTheme, readStoredAppThemeMode, APP_THEME_STORAGE_KEY } from '../config/theme';
 
 type SuperAdminTab = 'dashboard' | 'barbearias' | 'mensagens';
@@ -186,6 +186,7 @@ export const SuperAdminView: React.FC = () => {
         due_date: editing.due_date,
         tv_paid_enabled: editing.tv_paid_enabled,
         tv_trial_ends_at: editing.tv_trial_ends_at,
+        whatsapp_paid_enabled: editing.whatsapp_paid_enabled,
       });
       setEditing(null);
       appToast(`Estabelecimento "${editing.name}" atualizado!`);
@@ -964,6 +965,26 @@ export const SuperAdminView: React.FC = () => {
                       Iniciar teste grátis de 30 dias
                     </button>
                     {editing.tv_trial_ends_at && !editing.tv_paid_enabled && <p className="text-[11px] text-emerald-300">Teste até {new Date(editing.tv_trial_ends_at).toLocaleDateString('pt-BR')}</p>}
+                  </div>
+
+                  <div className="sm:col-span-2 rounded-2xl border border-emerald-400/20 bg-emerald-400/5 p-4 space-y-2">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-black text-white">WhatsApp Oficial · {WHATSAPP_ADDON_PRICE_LABEL}</p>
+                        <p className="text-[11px] text-slate-400 mt-1">
+                          {editing.barbers_count >= 2
+                            ? `Liberado automaticamente (${editing.barbers_count} profissionais ativos).`
+                            : 'Necessário para conta com 1 profissional ativo liberar a conexão do WhatsApp.'}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setEditing({ ...editing, whatsapp_paid_enabled: !editing.whatsapp_paid_enabled })}
+                        className={`rounded-xl px-3 py-2 text-[11px] font-black shrink-0 ${editing.whatsapp_paid_enabled ? 'bg-emerald-400 text-slate-950' : 'border border-slate-700 bg-slate-900 text-slate-300'}`}
+                      >
+                        {editing.whatsapp_paid_enabled ? 'Adicional ativo' : 'Liberar WhatsApp'}
+                      </button>
+                    </div>
                   </div>
                 </div>
 

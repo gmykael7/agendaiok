@@ -402,6 +402,8 @@ export interface Organization {
   tv_enabled?: boolean;
   /** Recurso TV liberado manualmente pelo administrador após pagamento. */
   tv_paid_enabled?: boolean;
+  /** Ativação de WhatsApp Oficial liberada manualmente pelo administrador para conta com 1 profissional. */
+  whatsapp_paid_enabled?: boolean;
   tv_trial_ends_at?: string;
   tv_youtube_url?: string;
   tv_media_type?: 'youtube' | 'spotify' | 'apple_music' | 'audio' | 'institutional';

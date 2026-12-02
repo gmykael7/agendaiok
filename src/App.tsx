@@ -392,6 +392,7 @@ export default function App() {
 
   const [currentTab, setCurrentTab] = useState<TabType>(getAdminTabFromUrl);
   const [settingsInitialTab, setSettingsInitialTab] = useState<'team' | 'services' | 'products' | 'general' | 'appearance' | 'users' | 'whatsapp'>('general');
+  const [settingsNavNonce, setSettingsNavNonce] = useState(0);
   const [authEntry, setAuthEntry] = useState<'landing' | 'login' | 'register'>(() => {
     const hash = window.location.hash.toLowerCase();
     if (hash.includes('cadastro') || hash.includes('register')) return 'register';
@@ -429,6 +430,11 @@ export default function App() {
   const navigateToFixedClients = useCallback(() => {
     setOpenFixedClientsTab(true);
     navigateToTab('clientes');
+  }, [navigateToTab]);
+  const navigateToSettings = useCallback((tab: 'team' | 'services' | 'products' | 'general' | 'appearance' | 'users' | 'whatsapp') => {
+    setSettingsInitialTab(tab);
+    setSettingsNavNonce((prev) => prev + 1);
+    navigateToTab('ajustes');
   }, [navigateToTab]);
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => typeof window === 'undefined' ? false : localStorage.getItem('agendai_onboarding_dismissed') !== '1');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -1807,7 +1813,7 @@ export default function App() {
           onMarkNotificationRead={handleMarkNotificationRead}
           onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
           onNavigate={navigateToTab}
-          onNavigateToSettings={(tab) => { setSettingsInitialTab(tab); navigateToTab('ajustes'); }}
+          onNavigateToSettings={navigateToSettings}
           assistantOpen={ownerAssistantOpen}
           onAssistantToggle={() => setOwnerAssistantOpen((open) => !open)}
         />
@@ -1863,7 +1869,7 @@ export default function App() {
                   org={org}
                   barbers={barbers}
                   services={services}
-                  onNavigateToSettings={(tab) => { setSettingsInitialTab(tab); navigateToTab('ajustes'); }}
+                  onNavigateToSettings={navigateToSettings}
                   onDismiss={() => {
                     localStorage.setItem('agendai_onboarding_dismissed', '1');
                     setShowOnboarding(false);
@@ -1885,7 +1891,7 @@ export default function App() {
                 onNavigateToFixedClients={navigateToFixedClients}
                 productSales={productSales}
                 onNavigateToAgenda={(appointmentId) => { if (appointmentId) setAgendaFocus(appointmentId); navigateToTab('agenda'); }}
-                onNavigateToServices={() => navigateToTab('ajustes')}
+                onNavigateToServices={() => navigateToSettings('services')}
               />
             )}
 
@@ -1982,6 +1988,7 @@ export default function App() {
             {currentTab === 'ajustes' && currentUser?.permissions?.ajustes !== false && (
               <AjustesView 
                 initialTab={settingsInitialTab}
+                initialTabNonce={settingsNavNonce}
                 org={org}
                 setOrg={setOrg as React.Dispatch<React.SetStateAction<Organization>>}
                 appThemeMode={appThemeMode}
@@ -2022,7 +2029,14 @@ export default function App() {
         permissions={currentUser?.permissions}
       />
 
-      <OwnerAssistant org={org} open={ownerAssistantOpen} onOpenChange={setOwnerAssistantOpen} onNavigate={navigateToTab} />
+      <OwnerAssistant
+        org={org}
+        permissions={currentUser?.permissions}
+        open={ownerAssistantOpen}
+        onOpenChange={setOwnerAssistantOpen}
+        onNavigate={navigateToTab}
+        onNavigateToSettings={navigateToSettings}
+      />
 
       <PwaInstallBanner />
 

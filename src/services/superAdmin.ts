@@ -29,6 +29,7 @@ export interface SuperAdminTenant {
   services_count: number;
   tv_paid_enabled?: boolean;
   tv_trial_ends_at?: string;
+  whatsapp_paid_enabled?: boolean;
 }
 
 const authHeaders = () => ({ Authorization: `Bearer ${getAuthToken()}`, 'Content-Type': 'application/json' });
@@ -60,7 +61,7 @@ export const listSuperAdminTenants = async (): Promise<SuperAdminTenant[]> => {
   return Array.isArray(body?.tenants) ? body.tenants : [];
 };
 
-export const updateSuperAdminTenant = async (payload: { email: string; status: TenantStatus; plan: TenantPlan; due_date?: string; tv_paid_enabled?: boolean; tv_trial_ends_at?: string; }) => {
+export const updateSuperAdminTenant = async (payload: { email: string; status: TenantStatus; plan: TenantPlan; due_date?: string; tv_paid_enabled?: boolean; tv_trial_ends_at?: string; whatsapp_paid_enabled?: boolean; }) => {
   const response = await fetch('/api/superadmin/tenant', {
     method: 'POST',
     headers: authHeaders(),

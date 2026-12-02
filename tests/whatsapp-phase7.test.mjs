@@ -178,6 +178,47 @@ test('Fase 7: endpoints de API do painel administrativo (/api/whatsapp/connect e
   };
   sql.prepare('INSERT INTO app_store (key, value, expires_at, updated_at) VALUES (?, ?, NULL, ?)').run(`session:${token}`, JSON.stringify(sessionRecord), Date.now());
 
+  // Tenta conectar com apenas 1 profissional ativo e sem adicional mensal pago -> deve bloquear (403)
+  const blockedReq = new Request('https://agendai.test/api/whatsapp/connect', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      phoneNumberId: 'phone-api-blocked',
+      displayPhoneNumber: '(84) 99999-0000',
+      verifiedName: 'Barbearia Alfa API',
+    }),
+  });
+  const blockedRes = await worker.fetch(blockedReq, env);
+  assert.equal(blockedRes.status, 403);
+  const blockedBody = await blockedRes.json();
+  assert.equal(blockedBody.code, 'WHATSAPP_PLAN_REQUIRED');
+
+  // Tenta burlar enviando whatsapp_paid_enabled: true via POST /api/sync -> deve ser ignorado pelo servidor
+  const currentRow = sql.prepare('SELECT value FROM app_store WHERE key = ?').get('user:alfa@teste.com');
+  const currentPayload = JSON.parse(currentRow.value);
+  const tamperReq = new Request('https://agendai.test/api/sync', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      ...currentPayload,
+      org: { ...currentPayload.org, whatsapp_paid_enabled: true },
+    }),
+  });
+  const tamperRes = await worker.fetch(tamperReq, env);
+  assert.equal(tamperRes.status, 200);
+  const afterTamper = JSON.parse(sql.prepare('SELECT value FROM app_store WHERE key = ?').get('user:alfa@teste.com').value);
+  assert.equal(afterTamper.org.whatsapp_paid_enabled, false);
+
+  // Libera pelo adicional mensal de R$ 35,00 (via flag administrativa whatsapp_paid_enabled) e conecta
+  afterTamper.org.whatsapp_paid_enabled = true;
+  sql.prepare('UPDATE app_store SET value = ? WHERE key = ?').run(JSON.stringify(afterTamper), 'user:alfa@teste.com');
+
   // Conecta via POST /api/whatsapp/connect
   const connectReq = new Request('https://agendai.test/api/whatsapp/connect', {
     method: 'POST',
@@ -212,7 +253,7 @@ test('Fase 7: endpoints de API do painel administrativo (/api/whatsapp/connect e
   assert.equal(getBody.connection.status, 'connected');
   assert.equal(getBody.connection.verifiedName, 'Barbearia Alfa API');
 
-  // Desconecta via POST /api/whatsapp/disconnect
+  // Desconecta via POST /api/whatsapp/disconnect (sempre permitido mesmo antes de ajustar plano)
   const disconnectReq = new Request('https://agendai.test/api/whatsapp/disconnect', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
@@ -222,4 +263,24 @@ test('Fase 7: endpoints de API do painel administrativo (/api/whatsapp/connect e
   assert.equal(disconnectRes.status, 200);
   const disconnectBody = await disconnectRes.json();
   assert.equal(disconnectBody.connection.status, 'disconnected');
+
+  // Remove adicional pago e adiciona 2º profissional ativo -> também libera conexão
+  afterTamper.org.whatsapp_paid_enabled = false;
+  afterTamper.barbers.push({ id: 'b2', full_name: 'Barbeiro 2', active: true });
+  sql.prepare('UPDATE app_store SET value = ? WHERE key = ?').run(JSON.stringify(afterTamper), 'user:alfa@teste.com');
+
+  const teamConnectReq = new Request('https://agendai.test/api/whatsapp/connect', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      phoneNumberId: 'phone-api-team-2',
+      displayPhoneNumber: '(84) 99999-0000',
+      verifiedName: 'Barbearia Alfa Equipe',
+    }),
+  });
+  const teamConnectRes = await worker.fetch(teamConnectReq, env);
+  assert.equal(teamConnectRes.status, 200);
 });

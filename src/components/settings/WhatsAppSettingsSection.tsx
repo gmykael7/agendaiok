@@ -11,21 +11,42 @@ import {
   ExternalLink,
   Unplug,
   Sparkles,
+  LockKeyhole,
+  Users,
 } from 'lucide-react';
-import { Organization, WhatsAppConnection } from '../../types';
+import { Barber, Organization, WhatsAppConnection } from '../../types';
 import { getAuthToken } from '../../services/cloudSync';
+import {
+  activeProfessionals,
+  hasWhatsAppActivationAccess,
+  WHATSAPP_ADDON_PRICE_LABEL,
+  WHATSAPP_PLAN_REQUIRED_MESSAGE,
+} from '../../utils/tenantPlan';
+import { WHATSAPP_ADDON_URL } from '../../config/urls';
+import { getBusinessTerminology } from '../../utils/businessType';
 
 interface WhatsAppSettingsSectionProps {
   org: Organization;
   setOrg: React.Dispatch<React.SetStateAction<Organization>>;
+  barbers?: Barber[];
+  onOpenTeamTab?: () => void;
 }
 
-export const WhatsAppSettingsSection: React.FC<WhatsAppSettingsSectionProps> = ({ org, setOrg }) => {
+export const WhatsAppSettingsSection: React.FC<WhatsAppSettingsSectionProps> = ({
+  org,
+  setOrg,
+  barbers = [],
+  onOpenTeamTab,
+}) => {
   const connection: WhatsAppConnection = org.whatsapp_connection || {
     tenantId: org.slug || org.id,
     status: 'disconnected',
   };
 
+  const term = getBusinessTerminology(org);
+  const activeCount = activeProfessionals(barbers).length;
+  const canActivateWhatsApp = hasWhatsAppActivationAccess(org, barbers);
+  const unlockedByTeam = activeCount >= 2;
   const isConnected = connection.status === 'connected';
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [phoneNumberId, setPhoneNumberId] = useState(connection.phoneNumberId || '');
@@ -37,6 +58,10 @@ export const WhatsAppSettingsSection: React.FC<WhatsAppSettingsSectionProps> = (
 
   const handleConnectManual = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canActivateWhatsApp) {
+      setFeedbackMessage({ type: 'error', text: WHATSAPP_PLAN_REQUIRED_MESSAGE });
+      return;
+    }
     const cleanPhoneId = phoneNumberId.replace(/\D/g, '').trim();
     if (!cleanPhoneId) {
       setFeedbackMessage({ type: 'error', text: 'Informe o Phone Number ID da Meta.' });
@@ -226,18 +251,34 @@ export const WhatsAppSettingsSection: React.FC<WhatsAppSettingsSectionProps> = (
               </div>
             </div>
 
+            {!canActivateWhatsApp && (
+              <div className="p-3.5 rounded-[12px] border border-amber-500/30 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-200 space-y-2">
+                <p className="font-semibold leading-relaxed">
+                  {WHATSAPP_PLAN_REQUIRED_MESSAGE}
+                </p>
+                <a
+                  href={WHATSAPP_ADDON_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-10 items-center justify-center rounded-[12px] border border-amber-500/35 bg-amber-500/15 px-3.5 text-xs font-bold text-amber-900 dark:text-amber-100 hover:bg-amber-500/25 transition-colors"
+                >
+                  Ativar adicional por {WHATSAPP_ADDON_PRICE_LABEL}
+                </a>
+              </div>
+            )}
+
             <div className="whatsapp-divider pt-3 border-t flex items-center justify-between">
               <span className="whatsapp-desc text-xs flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-emerald-500" />
+                <Clock className="w-3.5 h-3.5 text-emerald-500" strokeWidth={2.25} />
                 Conectado em {connection.connectedAt ? new Date(connection.connectedAt).toLocaleDateString('pt-BR') : 'Hoje'}
               </span>
               <button
                 type="button"
                 onClick={handleDisconnect}
                 disabled={isLoading}
-                className="px-3.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
+                className="px-3.5 py-1.5 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30 rounded-[12px] text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 disabled:opacity-50"
               >
-                <Unplug className="w-3.5 h-3.5" />
+                <Unplug className="w-3.5 h-3.5" strokeWidth={2.25} />
                 Desconectar
               </button>
             </div>
@@ -245,51 +286,99 @@ export const WhatsAppSettingsSection: React.FC<WhatsAppSettingsSectionProps> = (
 
           <div className="whatsapp-card-theme p-6 rounded-3xl border shadow-sm space-y-3.5">
             <h4 className="text-sm font-bold uppercase tracking-wider flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-500" />
+              <ShieldCheck className="w-4 h-4 text-emerald-500" strokeWidth={2.25} />
               Recursos Ativos
             </h4>
             <ul className="space-y-2.5 text-xs">
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" strokeWidth={2.25} />
                 Atendimento automático 24/7
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" strokeWidth={2.25} />
                 Consulta de agenda em tempo real
               </li>
               <li className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" strokeWidth={2.25} />
                 Agendamento, cancelamento e confirmação
               </li>
             </ul>
           </div>
         </div>
-      ) : (
-        <div className="whatsapp-card-theme p-8 rounded-3xl border shadow-sm text-center max-w-xl mx-auto space-y-5">
+      ) : canActivateWhatsApp ? (
+        <div className="whatsapp-card-theme p-6 sm:p-8 rounded-[24px] border shadow-sm text-center max-w-xl mx-auto space-y-5">
           <div className="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mx-auto">
-            <Sparkles className="w-8 h-8 text-emerald-500" />
+            <Sparkles className="w-8 h-8 text-emerald-500" strokeWidth={2} />
           </div>
 
           <div>
-            <h3 className="text-lg font-bold">Conectar WhatsApp da Barbearia</h3>
+            <h3 className="text-lg font-bold">Conectar WhatsApp {term.prepositionDaDo}</h3>
             <p className="whatsapp-desc text-xs sm:text-sm mt-1 max-w-md mx-auto">
               Permita que seus clientes agendem e tirem dúvidas direto pelo WhatsApp.
+            </p>
+            <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-[12px] border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2.25} />
+              {unlockedByTeam
+                ? `Liberado · ${activeCount} profissionais ativos`
+                : `Liberado · Adicional ${WHATSAPP_ADDON_PRICE_LABEL} ativo`}
             </p>
           </div>
 
           <button
             type="button"
             onClick={() => setIsManualModalOpen(true)}
-            className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-xl text-xs sm:text-sm shadow-md shadow-emerald-500/20 inline-flex items-center gap-2 transition-all active:scale-95"
+            className="min-h-11 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-[12px] text-xs sm:text-sm shadow-md shadow-emerald-500/20 inline-flex items-center gap-2 transition-all active:scale-95"
           >
-            <MessageSquare className="w-4 h-4" />
+            <MessageSquare className="w-4 h-4" strokeWidth={2.25} />
             Conectar Número
           </button>
+        </div>
+      ) : (
+        <div className="whatsapp-card-theme p-6 sm:p-8 rounded-[24px] border shadow-sm text-center max-w-xl mx-auto space-y-5">
+          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center mx-auto">
+            <LockKeyhole className="w-8 h-8 text-amber-500" strokeWidth={2} />
+          </div>
+
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 rounded-[12px] border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+              Disponível a partir de 2 profissionais ou {WHATSAPP_ADDON_PRICE_LABEL}
+            </span>
+            <h3 className="text-lg font-bold">Ativação do WhatsApp Oficial</h3>
+            <p className="whatsapp-desc text-xs sm:text-sm max-w-md mx-auto leading-relaxed">
+              Com <strong>1 profissional ativo</strong>, a conexão com o WhatsApp Oficial exige o adicional mensal de{' '}
+              <strong>{WHATSAPP_ADDON_PRICE_LABEL}</strong> ou a ampliação da equipe para <strong>2 ou mais profissionais ativos</strong>.
+            </p>
+            <p className="whatsapp-desc text-[11px]">
+              Equipe atual: {activeCount} {activeCount === 1 ? term.professionalSingularLower : term.professionalPluralLower} ativo{activeCount === 1 ? '' : 's'}.
+            </p>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-1">
+            <a
+              href={WHATSAPP_ADDON_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-11 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-[12px] text-xs sm:text-sm shadow-md shadow-emerald-500/20 inline-flex items-center justify-center gap-2 transition-all active:scale-95"
+            >
+              <MessageSquare className="w-4 h-4" strokeWidth={2.25} />
+              Ativar por {WHATSAPP_ADDON_PRICE_LABEL}
+            </a>
+            {onOpenTeamTab && (
+              <button
+                type="button"
+                onClick={onOpenTeamTab}
+                className="min-h-11 px-5 py-2.5 rounded-[12px] border border-[var(--app-border-color)] bg-[var(--app-surface-dark)] hover:bg-[var(--app-support-soft)] text-[var(--app-text-primary)] font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-all active:scale-95"
+              >
+                <Users className="w-4 h-4" strokeWidth={2.25} />
+                Gerenciar equipe ({activeCount}/2)
+              </button>
+            )}
+          </div>
         </div>
       )}
 
       {/* MODAL RESPONSIVO COM SUPORTE TOTAL A TEMA CLARO E ESCURO */}
-      {isManualModalOpen && (
+      {isManualModalOpen && canActivateWhatsApp && (
         <Modal
           label="Vincular WhatsApp"
           onClose={() => setIsManualModalOpen(false)}

@@ -1,7 +1,8 @@
-import { TEAM_PLAN_PRICE_LABEL } from '../utils/tenantPlan';
+import { TEAM_PLAN_PRICE_LABEL, WHATSAPP_ADDON_PRICE_LABEL } from '../utils/tenantPlan';
 
 export const CANONICAL_APP_ORIGIN = 'https://meuagendai.fun';
 export const TEAM_UPGRADE_URL = 'https://wa.me/5584981937580?text=' + encodeURIComponent(`Olá! Quero ativar o plano Equipe do AgendAI por ${TEAM_PLAN_PRICE_LABEL} para toda a equipe.`);
+export const WHATSAPP_ADDON_URL = 'https://wa.me/5584981937580?text=' + encodeURIComponent(`Olá! Quero ativar o WhatsApp Oficial do AgendAI com o adicional mensal de ${WHATSAPP_ADDON_PRICE_LABEL}.`);
 
 const isLocalDevelopmentHost = (hostname: string) =>
   hostname === 'localhost' ||

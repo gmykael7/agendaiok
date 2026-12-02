@@ -1,23 +1,34 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, X } from 'lucide-react';
-import type { Organization, TabType } from '../../types';
+import type { CurrentUser, Organization, TabType } from '../../types';
+import type { SettingsSubTab } from '../../views/AjustesView';
 import { getAuthToken } from '../../services/cloudSync';
 import { getBusinessTerminology, type BusinessTerminology } from '../../utils/businessType';
 
 /**
  * Assistente do proprietário/profissional, fase 1: perguntas prontas e IA guiada.
  */
-const buildQuestions = (term: BusinessTerminology): { question: string; answer: string; tab: TabType; go: string }[] => [
+interface OwnerAssistantQuestion {
+  question: string;
+  answer: string;
+  tab: TabType;
+  settingsTab?: SettingsSubTab;
+  go: string;
+}
+
+const buildQuestions = (term: BusinessTerminology): OwnerAssistantQuestion[] => [
   {
     question: `Como cadastro um ${term.professionalSingularLower}?`,
     answer: `Em Ajustes, abra "${term.teamTitle}" e toque em "${term.addProfessional}". Preencha nome, telefone e comissão.`,
     tab: 'ajustes',
-    go: 'Ir para Ajustes',
+    settingsTab: 'team',
+    go: 'Abrir Equipe',
   },
   {
     question: 'Como configuro a comissão?',
     answer: `Em "${term.teamTitle}", informe a porcentagem que o ${term.professionalSingularLower} recebe. Se o dono atende sozinho, marque "Atende sozinho": a comissão fica em 0% e o líquido é o que ele recebe.`,
     tab: 'ajustes',
+    settingsTab: 'team',
     go: 'Abrir Equipe',
   },
   {
@@ -30,6 +41,7 @@ const buildQuestions = (term: BusinessTerminology): { question: string; answer: 
     question: 'Como cadastro serviços e preços?',
     answer: 'Em Ajustes, abra "Catálogo de Serviços" e toque em "Novo Serviço". Informe nome, preço e duração em minutos.',
     tab: 'ajustes',
+    settingsTab: 'services',
     go: 'Abrir Serviços',
   },
   {
@@ -48,12 +60,21 @@ const buildQuestions = (term: BusinessTerminology): { question: string; answer: 
 
 interface OwnerAssistantProps {
   org?: Organization | null;
+  permissions?: CurrentUser['permissions'];
   onNavigate: (tab: TabType) => void;
+  onNavigateToSettings?: (tab: SettingsSubTab) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-export const OwnerAssistant: React.FC<OwnerAssistantProps> = ({ org, onNavigate, open, onOpenChange }) => {
+export const OwnerAssistant: React.FC<OwnerAssistantProps> = ({
+  org,
+  permissions,
+  onNavigate,
+  onNavigateToSettings,
+  open,
+  onOpenChange,
+}) => {
   const term = getBusinessTerminology(org);
   const questions = buildQuestions(term);
   const [active, setActive] = useState<number | null>(null);
@@ -136,6 +157,21 @@ export const OwnerAssistant: React.FC<OwnerAssistantProps> = ({ org, onNavigate,
           <div className="space-y-2">
             {questions.map((item, index) => {
               const isOpen = active === index;
+              const canOpen =
+                (item.tab !== 'ajustes' || permissions?.ajustes !== false) &&
+                (item.tab !== 'caixa' || permissions?.caixa !== false) &&
+                (item.tab !== 'dashboard' || permissions?.dashboard !== false) &&
+                (item.tab !== 'atendimentos' || permissions?.atendimentos !== false);
+
+              const handleActionClick = () => {
+                if (item.tab === 'ajustes' && item.settingsTab && onNavigateToSettings) {
+                  onNavigateToSettings(item.settingsTab);
+                } else {
+                  onNavigate(item.tab);
+                }
+                onOpenChange(false);
+              };
+
               return (
                 <div key={item.question} className="rounded-[12px] border border-[var(--app-border-color)] bg-[var(--app-bg-color)]">
                   <button
@@ -153,13 +189,15 @@ export const OwnerAssistant: React.FC<OwnerAssistantProps> = ({ org, onNavigate,
                   {isOpen && (
                     <div className="px-3 pb-3 space-y-2">
                       <p className="text-xs text-[var(--app-text-muted)] leading-relaxed">{item.answer}</p>
-                      <button
-                        type="button"
-                        onClick={() => { onNavigate(item.tab); onOpenChange(false); }}
-                        className="px-3 py-1.5 rounded-[10px] bg-[var(--brand-accent-soft)] text-[var(--brand-accent-text)] border border-[var(--brand-color)] text-[11px] font-bold hover:brightness-95 transition"
-                      >
-                        {item.go}
-                      </button>
+                      {canOpen && (
+                        <button
+                          type="button"
+                          onClick={handleActionClick}
+                          className="min-h-9 px-3 py-1.5 rounded-[10px] bg-[var(--brand-accent-soft)] text-[var(--brand-accent-text)] border border-[var(--brand-color)] text-[11px] font-bold hover:brightness-95 transition"
+                        >
+                          {item.go}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

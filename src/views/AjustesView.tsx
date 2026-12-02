@@ -20,6 +20,7 @@ export type SettingsSubTab = 'team' | 'services' | 'products' | 'general' | 'app
 
 interface AjustesViewProps {
   initialTab?: SettingsSubTab;
+  initialTabNonce?: number;
   org: Organization;
   setOrg: React.Dispatch<React.SetStateAction<Organization>>;
   services: Service[];
@@ -47,6 +48,7 @@ interface AjustesViewProps {
 
 export const AjustesView: React.FC<AjustesViewProps> = ({
   initialTab = 'general',
+  initialTabNonce = 0,
   org,
   setOrg,
   services,
@@ -72,7 +74,7 @@ export const AjustesView: React.FC<AjustesViewProps> = ({
   const tabListRef = useRef<HTMLDivElement>(null);
   const tabButtonRefs = useRef<Partial<Record<SettingsSubTab, HTMLButtonElement | null>>>({});
 
-  useEffect(() => setSubTab(initialTab), [initialTab]);
+  useEffect(() => setSubTab(initialTab), [initialTab, initialTabNonce]);
 
   useEffect(() => {
     const list = tabListRef.current;
@@ -274,7 +276,12 @@ export const AjustesView: React.FC<AjustesViewProps> = ({
           )}
 
           {subTab === 'whatsapp' && (
-            <WhatsAppSettingsSection org={org} setOrg={setOrg} />
+            <WhatsAppSettingsSection
+              org={org}
+              setOrg={setOrg}
+              barbers={barbers}
+              onOpenTeamTab={() => navigateToSubTab('team')}
+            />
           )}
         </Suspense>
       </div>

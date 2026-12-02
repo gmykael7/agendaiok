@@ -7,7 +7,7 @@ import { handleDirectory, handleSitemap } from './services/directoryApi';
 import { handlePlatformNotices } from './services/platformNoticesApi';
 import { sanitizePublicGallery, sanitizeSocialLinks } from './utils/publicShowcase';
 import { BookingInputError, normalizePublicAppointment } from './utils/publicAppointment';
-import { activeProfessionals, exceedsFreeTeamLimit, FREE_TEAM_LIMIT_MESSAGE } from './utils/tenantPlan';
+import { activeProfessionals, exceedsFreeTeamLimit, FREE_TEAM_LIMIT_MESSAGE, hasWhatsAppActivationAccess, WHATSAPP_PLAN_REQUIRED_MESSAGE } from './utils/tenantPlan';
 import { verifyWhatsAppWebhook, handleWhatsAppWebhook } from './integrations/whatsapp/webhook';
 import { processWhatsAppEvent } from './integrations/whatsapp/processor';
 import { handleAvailabilityRequest, handleWhatsAppFlowRequest } from './integrations/whatsapp/flow';
@@ -1174,6 +1174,9 @@ export default {
       const raw = await dbGet(env, `user:${session.owner_email}`);
       if (!raw) return jsonResponse({ error: 'Estabelecimento não encontrado.' }, 404);
       const payload = JSON.parse(raw) as StoredPayload;
+      if (!hasWhatsAppActivationAccess(payload.org, payload.barbers)) {
+        return jsonResponse({ error: WHATSAPP_PLAN_REQUIRED_MESSAGE, code: 'WHATSAPP_PLAN_REQUIRED' }, 403);
+      }
       const slug = normalizeSlug(payload.org?.slug);
 
       try {
@@ -1310,6 +1313,8 @@ export default {
           ...payload.org,
           account_status: 'active',
           plan: 'free',
+          tv_paid_enabled: false,
+          whatsapp_paid_enabled: false,
           subscription_due_date: undefined,
           created_at: payload.org?.created_at || new Date().toISOString(),
           last_login_at: new Date().toISOString(),
@@ -1462,6 +1467,7 @@ export default {
           services_count: Array.isArray(payload.services) ? payload.services.filter((item: any) => item?.active !== false).length : 0,
           tv_paid_enabled: payload.org?.tv_paid_enabled === true,
           tv_trial_ends_at: payload.org?.tv_trial_ends_at || undefined,
+          whatsapp_paid_enabled: payload.org?.whatsapp_paid_enabled === true,
         };
       }).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
       return jsonResponse({ tenants });
@@ -1492,6 +1498,7 @@ export default {
           subscription_due_date: plan === 'free' ? undefined : dueDate || undefined,
           ...(typeof body.tv_paid_enabled === 'boolean' ? { tv_paid_enabled: body.tv_paid_enabled } : {}),
           ...(typeof body.tv_trial_ends_at === 'string' ? { tv_trial_ends_at: body.tv_trial_ends_at } : {}),
+          ...(typeof body.whatsapp_paid_enabled === 'boolean' ? { whatsapp_paid_enabled: body.whatsapp_paid_enabled } : {}),
         };
         const stored = await storePayload(env, payload, normalizeSlug(payload.org?.slug), String(payload.updated_at || ''));
         return jsonResponse({ success: true, updated_at: stored.updated_at });
@@ -1722,6 +1729,7 @@ export default {
           ...body.org,
           account_status: current?.org?.account_status || 'active',
           plan: current?.org?.plan || 'free',
+          whatsapp_paid_enabled: current?.org?.whatsapp_paid_enabled === true,
           subscription_due_date: current?.org?.subscription_due_date,
           created_at: current?.org?.created_at,
           last_login_at: current?.org?.last_login_at,
@@ -1763,7 +1771,7 @@ export default {
         if (accountStatus(current) === 'suspended') return jsonResponse({ error: 'Conta temporariamente indisponível.' }, 403);
         const backup = JSON.parse(backupRaw) as StoredPayload;
         // Restaurar dados antigos não restaura um plano pago já revogado.
-        backup.org = { ...backup.org, plan: current?.org?.plan || 'free', account_status: current?.org?.account_status || 'active', subscription_due_date: current?.org?.subscription_due_date };
+        backup.org = { ...backup.org, plan: current?.org?.plan || 'free', account_status: current?.org?.account_status || 'active', whatsapp_paid_enabled: current?.org?.whatsapp_paid_enabled === true, subscription_due_date: current?.org?.subscription_due_date };
         if (exceedsFreeTeamLimit(current?.org, backup.barbers, current?.barbers)) return jsonResponse({ error: FREE_TEAM_LIMIT_MESSAGE, code: 'TEAM_PLAN_REQUIRED' }, 403);
         const restored = await storePayload(env, backup, current ? normalizeSlug(current.org?.slug) : undefined, current ? String(current.updated_at || '') : undefined);
         if (currentRaw) await dbPut(env, `backup:last:${email}`, currentRaw);
