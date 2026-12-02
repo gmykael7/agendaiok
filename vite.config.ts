@@ -104,7 +104,8 @@ const getSessionEmail = (req: any, db: Record<string, any>) => {
 const sendJson = (res: any, data: unknown, status = 200) => {
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Origin', 'http://localhost:5173');
+  res.setHeader('Vary', 'Origin');
   res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify(data));
 };
@@ -142,9 +143,10 @@ const cloudApiPlugin = (): Plugin => ({
       const url = new URL(req.url || '', `http://${req.headers.host}`);
 
       if (req.method === 'OPTIONS') {
-        res.setHeader('Access-Control-Allow-Origin', '*');
+        res.setHeader('Access-Control-Allow-Origin', 'http://localhost:5173');
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
         res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+        res.setHeader('Vary', 'Origin');
         res.end();
         return;
       }

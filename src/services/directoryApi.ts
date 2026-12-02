@@ -30,12 +30,13 @@ const DIRECTORY_SQL_BASE = `WITH records AS (
     json_extract(doc, '$.org.address') AS address,
     json_extract(doc, '$.org.logo_image_url') AS logo,
     json_extract(doc, '$.org.directory_latitude') AS latitude,
-    json_extract(doc, '$.org.directory_longitude') AS longitude
+    json_extract(doc, '$.org.directory_longitude') AS longitude,
+    coalesce(json_extract(doc, '$.org.business_type'), 'barbershop') AS business_type
   FROM records
   WHERE json_type(doc, '$.org.directory_visible') = 'true'
     AND coalesce(json_extract(doc, '$.org.account_status'), 'active') IN ('active', 'trial')
 )
-SELECT name, slug, city, state, neighborhood, address, logo, latitude, longitude FROM shops
+SELECT name, slug, city, state, neighborhood, address, logo, latitude, longitude, business_type FROM shops
 WHERE typeof(name) = 'text' AND trim(name) != ''
   AND typeof(city) = 'text' AND trim(city) != ''
   AND typeof(slug) = 'text' AND slug != '' AND slug NOT GLOB '*[^a-z0-9-]*'
@@ -44,9 +45,10 @@ WHERE typeof(name) = 'text' AND trim(name) != ''
   AND (?3 = '' OR instr(${searchable('city')}, ?3) > 0)
   AND (?4 = '' OR state = ?4)
   AND (?5 = '' OR instr(${searchable('neighborhood')}, ?5) > 0)
+  AND (?6 = '' OR business_type = ?6)
 ORDER BY name COLLATE NOCASE, slug`;
 
-export const DIRECTORY_SQL = `${DIRECTORY_SQL_BASE} LIMIT 25 OFFSET ?6`;
+export const DIRECTORY_SQL = `${DIRECTORY_SQL_BASE} LIMIT 25 OFFSET ?7`;
 const DIRECTORY_GEO_SQL = `${DIRECTORY_SQL_BASE} LIMIT 250`;
 
 const withinRange = (row: Record<string, unknown>, latitude: number, longitude: number) => {
@@ -70,12 +72,14 @@ export async function handleDirectory(request: Request, db: DirectoryDatabase | 
   const usingLocation = latitudeValue !== null || longitudeValue !== null;
   const latitude = Number(latitudeValue);
   const longitude = Number(longitudeValue);
-  if (!Number.isInteger(page) || page < 1 || page > 10000 || ['q', 'city', 'state', 'neighborhood'].some(key => (params.get(key) || '').length > 120)) return respond({ error: 'Filtros inválidos.' }, 400);
+  const businessType = (params.get('type') || '').trim();
+  if (businessType && businessType !== 'barbershop' && businessType !== 'salon') return respond({ error: 'Filtros inválidos.' }, 400);
+  if (!Number.isInteger(page) || page < 1 || page > 10000 || ['q', 'city', 'state', 'neighborhood', 'type'].some(key => (params.get(key) || '').length > 120)) return respond({ error: 'Filtros inválidos.' }, 400);
   if (usingLocation && (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180)) return respond({ error: 'Localização inválida.' }, 400);
   if (!db) return respond({ error: 'Diretório indisponível.' }, 503);
   try {
     const statement = db.prepare(usingLocation ? DIRECTORY_GEO_SQL : DIRECTORY_SQL);
-    const bindings = [Math.floor(Date.now() / 1000), directoryText(params.get('q') || ''), directoryText(params.get('city') || ''), (params.get('state') || '').toUpperCase(), directoryText(params.get('neighborhood') || '')];
+    const bindings = [Math.floor(Date.now() / 1000), directoryText(params.get('q') || ''), directoryText(params.get('city') || ''), (params.get('state') || '').toUpperCase(), directoryText(params.get('neighborhood') || ''), businessType];
     const bound = usingLocation ? statement.bind(...bindings) : statement.bind(...bindings, (page - 1) * 24);
     const result = await bound.all<Record<string, unknown>>();
     const rows = usingLocation
@@ -84,7 +88,7 @@ export async function handleDirectory(request: Request, db: DirectoryDatabase | 
     return respond({ items: rows.slice(0, 24).map(publicDirectoryEntry).filter(Boolean), hasMore: rows.length > 24, page });
   } catch {
     console.error(JSON.stringify({ event: 'directory_query_failed' }));
-    return respond({ error: 'Não foi possível carregar as barbearias. Tente novamente.' }, 503);
+    return respond({ error: 'Não foi possível carregar os estabelecimentos. Tente novamente.' }, 503);
   }
 }
 

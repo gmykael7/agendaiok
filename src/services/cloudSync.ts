@@ -318,6 +318,7 @@ export interface ProductOrderPushResult {
   sale?: ProductSale;
   products?: Product[];
   error?: string;
+  checkout_url?: string;
 }
 
 export const pushProductOrderToCloud = async (
@@ -344,6 +345,7 @@ export const pushProductOrderToCloud = async (
       status: response.status,
       sale: body?.sale,
       products: Array.isArray(body?.products) ? body.products : undefined,
+      checkout_url: typeof body?.checkout_url === 'string' ? body.checkout_url : undefined,
       error: response.ok ? undefined : (body?.error || 'Não foi possível registrar o pedido.'),
     };
   } catch {

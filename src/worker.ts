@@ -49,6 +49,7 @@ type D1DatabaseLike = {
 };
 
 export interface Env extends Partial<Pick<Cloudflare.Env, 'AI' | 'ASSISTANT_AI_ENABLED' | 'ASSISTANT_LIMITER' | 'TURNSTILE_HOSTNAMES'>> {
+  AUTH_LIMITER?: { limit: (options: { key: string }) => Promise<{ success: boolean }> };
   TURNSTILE_SECRET?: string;
   DB?: D1DatabaseLike;
   // Mantido temporariamente apenas para importar dados antigos. Nenhuma escrita nova e feita no KV.
@@ -95,11 +96,14 @@ const D1_DELETED = '__AGENDAI_D1_DELETED__';
 const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const PBKDF2_ITERATIONS = 100_000;
 const VAPID_CONTACT = 'mailto:admin@agendai.app';
+const MAX_JSON_REQUEST_BYTES = 1_000_000;
+const shortId = (): string => crypto.randomUUID().replace(/-/g, '').slice(0, 8);
 
 const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Origin': 'https://meuagendai.fun',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Vary': 'Origin',
 };
 
 export const jsonResponse = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
@@ -567,7 +571,9 @@ const sanitizeTvPayload = (input: StoredPayload, requestedDate?: string): Stored
   const businessNow = getBusinessNow(sourceOrg);
   const effectiveDate = /^\d{4}-\d{2}-\d{2}$/.test(String(requestedDate || '')) ? String(requestedDate) : businessNow.date;
   const publicOrg = stripSecretsFromOrg(sourceOrg, true) || {};
-  const enabled = sourceOrg.tv_enabled === true;
+  const trialEndsAt = Date.parse(String(sourceOrg.tv_trial_ends_at || ''));
+  const trialActive = Number.isFinite(trialEndsAt) && trialEndsAt > Date.now();
+  const enabled = (sourceOrg.tv_paid_enabled === true || trialActive) && sourceOrg.tv_enabled === true;
   const showNames = sourceOrg.tv_show_client_names === true;
   const showPrices = sourceOrg.tv_show_prices === true;
   const mediaType = ['youtube', 'spotify', 'apple_music', 'audio', 'institutional'].includes(String(sourceOrg.tv_media_type || ''))
@@ -616,7 +622,7 @@ const sanitizeTvPayload = (input: StoredPayload, requestedDate?: string): Stored
     .map((barber: any) => ({
       id: String(barber.id || ''),
       full_name: String(barber.full_name || 'Profissional'),
-      role: String(barber.role || 'Barbeiro'),
+      role: String(barber.role || (sourceOrg.business_type === 'salon' ? 'Profissional' : 'Barbeiro')),
       avatar_url: barber.avatar_url ? String(barber.avatar_url) : undefined,
     }));
 
@@ -900,7 +906,7 @@ export const validateBusinessTime = (appointment: any, org: any): string | null 
   const close = minutesFromTime(String(org?.close_hour || '20:00'));
 
   if (start < open || end > close) {
-    return 'Este horário está fora do expediente da barbearia.';
+    return `Este horário está fora do expediente ${org?.business_type === 'salon' ? 'do salão' : 'da barbearia'}.`;
   }
 
   const appointmentDate = String(appointment?.date || '');
@@ -932,7 +938,7 @@ export const validateBusinessTime = (appointment: any, org: any): string | null 
     const breakStart = minutesFromTime(String(org?.break_start || '12:00'));
     const breakEnd = minutesFromTime(String(org?.break_end || '14:00'));
     if (breakEnd > breakStart && start < breakEnd && breakStart < end) {
-      return `A barbearia está em descanso das ${org?.break_start || '12:00'} às ${org?.break_end || '14:00'}. Escolha outro horário.`;
+      return `${org?.business_type === 'salon' ? 'O salão' : 'A barbearia'} está em descanso das ${org?.break_start || '12:00'} às ${org?.break_end || '14:00'}. Escolha outro horário.`;
     }
   }
 
@@ -1113,6 +1119,11 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
+
+    const contentLength = Number(request.headers.get('content-length') || 0);
+    if (contentLength > MAX_JSON_REQUEST_BYTES) {
+      return jsonResponse({ error: 'Payload excede o limite permitido.' }, 413);
+    }
 
     if (url.pathname === '/sitemap.xml' && request.method === 'GET') return handleSitemap(env.DB);
     if (url.pathname === '/api/directory') return handleDirectory(request, env.DB);
@@ -1320,6 +1331,10 @@ export default {
         const loginEmail = normalizeEmail(body.email);
         const password = String(body.password || '');
         if (!loginEmail || !password) return jsonResponse({ error: 'E-mail e senha são obrigatórios.' }, 400);
+        if (env.AUTH_LIMITER) {
+          const allowed = await env.AUTH_LIMITER.limit({ key: `login:${loginEmail}` });
+          if (!allowed.success) return jsonResponse({ error: 'Muitas tentativas. Aguarde e tente novamente.' }, 429);
+        }
 
         let ownerEmail = loginEmail;
         let role: 'owner' | 'admin' | 'barber' = 'owner';
@@ -1445,6 +1460,8 @@ export default {
           appointments_count: Array.isArray(payload.appointments) ? payload.appointments.length : 0,
           barbers_count: Array.isArray(payload.barbers) ? payload.barbers.filter((item: any) => item?.active !== false).length : 0,
           services_count: Array.isArray(payload.services) ? payload.services.filter((item: any) => item?.active !== false).length : 0,
+          tv_paid_enabled: payload.org?.tv_paid_enabled === true,
+          tv_trial_ends_at: payload.org?.tv_trial_ends_at || undefined,
         };
       }).sort((a, b) => String(b.updated_at || '').localeCompare(String(a.updated_at || '')));
       return jsonResponse({ tenants });
@@ -1473,6 +1490,8 @@ export default {
           account_status: status,
           plan,
           subscription_due_date: plan === 'free' ? undefined : dueDate || undefined,
+          ...(typeof body.tv_paid_enabled === 'boolean' ? { tv_paid_enabled: body.tv_paid_enabled } : {}),
+          ...(typeof body.tv_trial_ends_at === 'string' ? { tv_trial_ends_at: body.tv_trial_ends_at } : {}),
         };
         const stored = await storePayload(env, payload, normalizeSlug(payload.org?.slug), String(payload.updated_at || ''));
         return jsonResponse({ success: true, updated_at: stored.updated_at });
@@ -1818,7 +1837,7 @@ export default {
           };
         } else {
           currentClients.unshift({
-            id: `cli-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            id: `cli-${Date.now()}-${shortId()}`,
             org_id: current.org?.id,
             name: cleanAppointment.client_name,
             phone: cleanAppointment.client_phone,
@@ -2038,7 +2057,7 @@ export default {
         if (clientName && !existingClient) {
           try {
             const newClientRecord = {
-              id: `cli-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              id: `cli-${Date.now()}-${shortId()}`,
               org_id: current.org?.id || tenantParam,
               name: clientName,
               phone: cleanPhone,
@@ -2104,9 +2123,14 @@ export default {
 
         let schedule = (Array.isArray(current.recurring_schedules) ? current.recurring_schedules : []).find((s: any) => s.id === recurringId);
         if (!schedule && env.DB) {
-          schedule = await env.DB.prepare('SELECT * FROM recurring_schedules WHERE id = ?').bind(recurringId).first();
+          schedule = await env.DB.prepare(
+            'SELECT * FROM recurring_schedules WHERE id = ? AND (tenant_id = ? OR tenant_id = ?)'
+          ).bind(recurringId, current.org.id || tenantParam, normalizeSlug(current.org.slug)).first();
         }
         if (!schedule) return jsonResponse({ error: 'Contrato de cliente fixo não encontrado.' }, 404);
+        if (schedule.tenant_id && String(schedule.tenant_id) !== String(current.org.id || tenantParam) && String(schedule.tenant_id) !== normalizeSlug(current.org.slug)) {
+          return jsonResponse({ error: 'Contrato de cliente fixo não encontrado.' }, 404);
+        }
 
         const barber = (Array.isArray(current.barbers) ? current.barbers : []).find((b: any) => b.id === schedule.professional_id);
         const service = (Array.isArray(current.services) ? current.services : []).find((s: any) => s.id === schedule.service_id);
@@ -2326,9 +2350,14 @@ export default {
 
         let schedule = (Array.isArray(current.recurring_schedules) ? current.recurring_schedules : []).find((s: any) => s.id === recurringId);
         if (!schedule && env.DB) {
-          schedule = await env.DB.prepare('SELECT * FROM recurring_schedules WHERE id = ?').bind(recurringId).first();
+          schedule = await env.DB.prepare(
+            'SELECT * FROM recurring_schedules WHERE id = ? AND (tenant_id = ? OR tenant_id = ?)'
+          ).bind(recurringId, current.org.id || tenantParam, normalizeSlug(current.org.slug)).first();
         }
         if (!schedule) return jsonResponse({ error: 'Contrato de cliente fixo não encontrado.' }, 404);
+        if (schedule.tenant_id && String(schedule.tenant_id) !== String(current.org.id || tenantParam) && String(schedule.tenant_id) !== normalizeSlug(current.org.slug)) {
+          return jsonResponse({ error: 'Contrato de cliente fixo não encontrado.' }, 404);
+        }
 
         const barber = (Array.isArray(current.barbers) ? current.barbers : []).find((b: any) => b.id === schedule.professional_id);
         const service = (Array.isArray(current.services) ? current.services : []).find((s: any) => s.id === schedule.service_id);
@@ -2617,7 +2646,7 @@ export default {
             return jsonResponse({ error: conflictCheck.reason || 'Conflito de horário detectado.' }, 409);
           }
 
-          const newId = body.id || `rec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          const newId = body.id || `rec-${Date.now()}-${shortId()}`;
           const newSchedule: RecurringSchedule = {
             id: newId,
             tenant_id: tenantId,
@@ -2673,19 +2702,35 @@ export default {
           }
 
           const clients = dedupeClientRecords(Array.isArray(current.clients) ? current.clients : []);
-          const existingClientIdx = clients.findIndex((c: any) => normalizePhoneOnlyDigits(c.phone) === clientPhone);
-          if (existingClientIdx === -1) {
+          const clientNameKey = clientName.trim().toLocaleLowerCase('pt-BR');
+          const existingClientIdx = clients.findIndex((c: any) => {
+            if (c.org_id && c.org_id !== tenantId) return false;
+            const existingPhone = normalizePhoneOnlyDigits(c.phone);
+            return existingPhone
+              ? existingPhone === clientPhone
+              : String(c.name || '').trim().toLocaleLowerCase('pt-BR') === clientNameKey;
+          });
+          if (existingClientIdx >= 0) {
+            clients[existingClientIdx] = {
+              ...clients[existingClientIdx],
+              name: clientName,
+              phone: clientPhone,
+              org_id: clients[existingClientIdx].org_id || tenantId,
+              fixed_client: true,
+            };
+          } else {
             clients.unshift({
-              id: `cli-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              id: `cli-${Date.now()}-${shortId()}`,
               org_id: tenantId,
               name: clientName,
               phone: clientPhone,
               total_visits: 0,
               total_spent: 0,
+              fixed_client: true,
               notes: `Cliente Fixo (${getFrequencyLabel(frequency)})`,
             });
-            current.clients = clients;
           }
+          current.clients = clients;
 
           const notifyClient = current.org?.recurring_whatsapp_notify_client !== false;
           const barber = (Array.isArray(current.barbers) ? current.barbers : []).find((b: any) => b.id === newSchedule.professional_id);
@@ -2732,12 +2777,13 @@ export default {
             else dispatchWelcomeTask().catch(console.warn);
           }
 
-          await storePayload(env, current, current.org?.slug, String(current.updated_at || ''));
+          const stored = await storePayload(env, current, current.org?.slug, String(current.updated_at || ''));
           return jsonResponse({
             success: true,
             schedule: newSchedule,
             welcome_wa_link: welcomeWaLink,
             welcome_message: welcomeMessage,
+            updated_at: stored.updated_at,
           }, 201);
         } catch (err: any) {
           return jsonResponse({ error: err?.message || 'Falha ao criar cliente fixo.' }, 500);
@@ -2771,7 +2817,7 @@ export default {
                 UPDATE recurring_schedules
                 SET client_phone = ?, client_name = ?, professional_id = ?, service_id = ?,
                     day_of_week = ?, start_time = ?, frequency = ?, anchor_date = ?, status = ?
-                WHERE id = ?
+                WHERE id = ? AND tenant_id = ?
               `).bind(
                 updatedSchedule.client_phone,
                 updatedSchedule.client_name,
@@ -2782,15 +2828,16 @@ export default {
                 updatedSchedule.frequency,
                 updatedSchedule.anchor_date,
                 updatedSchedule.status,
-                id
+                id,
+                tenantId
               ).run();
             } catch (err) {
               console.warn('Erro ao atualizar D1 recurring_schedules:', err);
             }
           }
 
-          await storePayload(env, current, current.org?.slug, String(current.updated_at || ''));
-          return jsonResponse({ success: true, schedule: updatedSchedule });
+          const stored = await storePayload(env, current, current.org?.slug, String(current.updated_at || ''));
+          return jsonResponse({ success: true, schedule: updatedSchedule, updated_at: stored.updated_at });
         } catch (err: any) {
           return jsonResponse({ error: err?.message || 'Falha ao atualizar cliente fixo.' }, 500);
         }
@@ -2802,24 +2849,92 @@ export default {
           if (!id) return jsonResponse({ error: 'ID do contrato é obrigatório.' }, 400);
 
           const existingSchedules = Array.isArray(current.recurring_schedules) ? current.recurring_schedules : [];
-          current.recurring_schedules = existingSchedules.filter((s: any) => s.id !== id);
+          let scheduleToDelete = existingSchedules.find((s: any) => s.id === id);
 
           if (env.DB) {
             try {
-              await env.DB.prepare('DELETE FROM recurring_schedules WHERE id = ?').bind(id).run();
+              if (!scheduleToDelete) {
+                scheduleToDelete = await env.DB.prepare('SELECT * FROM recurring_schedules WHERE id = ? AND tenant_id = ?').bind(id, tenantId).first();
+              }
+              await env.DB.prepare('DELETE FROM recurring_schedules WHERE id = ? AND tenant_id = ?').bind(id, tenantId).run();
             } catch (err) {
-              console.warn('Erro ao deletar D1 recurring_schedules:', err);
+              console.error('Erro ao deletar D1 recurring_schedules:', err);
+              return jsonResponse({ error: 'Não foi possível remover a recorrência do banco. Tente novamente.' }, 500);
             }
           }
 
-          await storePayload(env, current, current.org?.slug, String(current.updated_at || ''));
-          return jsonResponse({ success: true });
+          current.recurring_schedules = existingSchedules.filter((s: any) => s.id !== id);
+          const deletedPhone = normalizePhoneOnlyDigits(scheduleToDelete?.client_phone);
+          const deletedName = String(scheduleToDelete?.client_name || '').trim().toLocaleLowerCase('pt-BR');
+          const hasAnotherSchedule = current.recurring_schedules.some((schedule: any) => {
+            if (schedule.status !== 'ACTIVE' && schedule.status !== 'PAUSED') return false;
+            const schedulePhone = normalizePhoneOnlyDigits(schedule.client_phone);
+            return deletedPhone && schedulePhone
+              ? deletedPhone === schedulePhone
+              : String(schedule.client_name || '').trim().toLocaleLowerCase('pt-BR') === deletedName;
+          });
+          if ((deletedPhone || deletedName) && !hasAnotherSchedule && Array.isArray(current.clients)) {
+            current.clients = current.clients.map((client: any) =>
+              (deletedPhone && normalizePhoneOnlyDigits(client.phone) === deletedPhone) ||
+              (!deletedPhone && deletedName && String(client.name || '').trim().toLocaleLowerCase('pt-BR') === deletedName)
+                ? { ...client, fixed_client: false }
+                : client
+            );
+          }
+
+          const stored = await storePayload(env, current, current.org?.slug, String(current.updated_at || ''));
+          return jsonResponse({ success: true, updated_at: stored.updated_at });
         } catch (err: any) {
           return jsonResponse({ error: err?.message || 'Falha ao remover cliente fixo.' }, 500);
         }
       }
     }
 
+
+    // O webhook da InfinitePay é validado no servidor via payment_check antes de marcar a venda paga.
+    if (url.pathname.startsWith('/api/infinitepay/webhook/') && request.method === 'POST') {
+      try {
+        const orgSlug = normalizeSlug(url.pathname.split('/').pop() || '');
+        const body = await request.json() as any;
+        if (!orgSlug || !body || typeof body !== 'object') return jsonResponse({ error: 'Evento inválido.' }, 400);
+        const event = String(body.event || body.type || '').toLowerCase();
+        if (event && !['paid', 'settled'].includes(event)) return jsonResponse({ received: true }, 200);
+        const orderNsu = String(body.order_nsu || '').slice(0, 180);
+        const transactionNsu = String(body.transaction_nsu || '').slice(0, 180);
+        const invoiceSlug = String(body.slug || body.invoice_slug || '').slice(0, 180);
+        if (!orderNsu || !transactionNsu || !invoiceSlug) return jsonResponse({ error: 'Dados de confirmação ausentes.' }, 400);
+
+        const current = await loadPayloadBySlug(env, orgSlug);
+        if (!current) return jsonResponse({ error: 'Barbearia não encontrada.' }, 404);
+        const sale = (Array.isArray(current.productSales) ? current.productSales : []).find((item: any) => String(item.id) === orderNsu && item.payment_provider === 'infinitepay');
+        if (!sale) return jsonResponse({ error: 'Pedido não encontrado.' }, 404);
+        if (sale.status === 'completed') return jsonResponse({ received: true, already_processed: true }, 200);
+
+        const verification = await fetch('https://api.checkout.infinitepay.io/payment_check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            handle: String(current.org?.infinitepay_handle || '').trim().replace(/^\$/, ''),
+            order_nsu: orderNsu,
+            transaction_nsu: transactionNsu,
+            slug: invoiceSlug,
+          }),
+        });
+        const checked: any = await verification.json().catch(() => ({}));
+        const expectedAmount = Math.round(Number(sale.total || 0) * 100);
+        if (!verification.ok || checked.success !== true || checked.paid !== true || Number(checked.amount) !== expectedAmount) {
+          return jsonResponse({ error: 'Pagamento ainda não pôde ser confirmado.' }, 400);
+        }
+        const now = new Date().toISOString();
+        current.productSales = (Array.isArray(current.productSales) ? current.productSales : []).map((item: any) => item.id === orderNsu
+          ? { ...item, status: 'completed', payment_method: checked.capture_method === 'pix' ? 'pix' : 'credit', completed_at: now }
+          : item);
+        await storePayload(env, current, orgSlug, String(current.updated_at || ''));
+        return jsonResponse({ received: true }, 200);
+      } catch {
+        return jsonResponse({ error: 'Falha ao confirmar o pagamento.' }, 400);
+      }
+    }
 
     // Pedido público de produtos físicos. Reserva estoque e envia o pedido ao painel do estabelecimento.
     if (url.pathname === '/api/product-order' && request.method === 'POST') {
@@ -2866,7 +2981,7 @@ export default {
         const now = new Date();
         const businessNow = getBusinessNow(current.org);
         const total = saleItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
-        const sale = {
+        const sale: any = {
           id: `web-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`,
           org_id: orgId,
           origin: 'public',
@@ -2879,6 +2994,45 @@ export default {
           time: `${String(Math.floor(businessNow.minutes / 60)).padStart(2, '0')}:${String(businessNow.minutes % 60).padStart(2, '0')}`,
           created_at: now.toISOString(),
         };
+
+        let checkoutUrl: string | undefined;
+        const infinitePayHandle = String(current.org?.infinitepay_handle || '').trim().replace(/^\$/, '');
+        if (infinitePayHandle) {
+          const siteOrigin = new URL(request.url).origin;
+          const returnUrl = `${siteOrigin}/agendar/${encodeURIComponent(orgSlug)}?checkout=return&order=${encodeURIComponent(sale.id)}`;
+          const checkoutResponse = await fetch('https://api.checkout.infinitepay.io/links', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              handle: infinitePayHandle,
+              order_nsu: sale.id,
+              items: saleItems.map((item) => ({
+                quantity: item.quantity,
+                price: Math.round(item.price * 100),
+                description: item.name,
+              })),
+              customer: {
+                name: customerName.slice(0, 140),
+                phone_number: (() => { const digits = customerPhone.replace(/\D/g, ''); return `+${digits.startsWith('55') ? digits : `55${digits}`}`; })(),
+              },
+              redirect_url: returnUrl,
+              webhook_url: `${siteOrigin}/api/infinitepay/webhook/${encodeURIComponent(orgSlug)}`,
+            }),
+          });
+          const checkoutBody: any = await checkoutResponse.json().catch(() => ({}));
+          const returnedUrl = String(checkoutBody.url || checkoutBody.checkout_url || checkoutBody.link || '').trim();
+          let parsedCheckoutUrl: URL | undefined;
+          try { parsedCheckoutUrl = new URL(returnedUrl); } catch {}
+          const trustedCheckout = parsedCheckoutUrl?.protocol === 'https:'
+            && (parsedCheckoutUrl.hostname === 'infinitepay.io' || parsedCheckoutUrl.hostname.endsWith('.infinitepay.io'));
+          if (!checkoutResponse.ok || !trustedCheckout) {
+            const apiMessage = String(checkoutBody.message || checkoutBody.error || '').slice(0, 180);
+            return jsonResponse({ error: apiMessage || 'A InfinitePay não gerou o link. Confira se o Checkout Integrado está ativo e se a InfiniteTag está correta.' }, 502);
+          }
+          checkoutUrl = parsedCheckoutUrl!.toString();
+          sale.payment_url = checkoutUrl;
+          sale.payment_provider = 'infinitepay';
+        }
 
         current.products = products.map((product: any) => {
           const reserved = saleItems.find((item) => item.product_id === product.id);
@@ -2924,6 +3078,7 @@ export default {
               quantity: item.quantity,
             })),
           },
+          checkout_url: checkoutUrl,
           products: sanitizeProducts(current.products, orgId, true),
         }, 201);
       } catch (error: any) {
@@ -2953,7 +3108,7 @@ export default {
         if (accountStatus(current) === 'suspended') return jsonResponse({ error: 'Barbearia temporariamente indisponível.' }, 403);
 
         const newEntry = {
-          id: 'wait-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          id: `wait-${Date.now()}-${shortId()}`,
           org_id: current.org?.id || '',
           client_name: clientName,
           client_phone: clientPhone,
@@ -3008,7 +3163,17 @@ export default {
     }
 
     if (url.pathname.startsWith('/api/')) return jsonResponse({ error: 'Rota da API não encontrada.' }, 404);
-    if (env.ASSETS) return env.ASSETS.fetch(request);
+    if (env.ASSETS) {
+      const assetResponse = await env.ASSETS.fetch(request);
+      if (url.pathname === '/' || url.pathname === '/index.html' || url.pathname === '/sw.js') {
+        const headers = new Headers(assetResponse.headers);
+        headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+        headers.set('Pragma', 'no-cache');
+        headers.set('Expires', '0');
+        return new Response(assetResponse.body, { status: assetResponse.status, statusText: assetResponse.statusText, headers });
+      }
+      return assetResponse;
+    }
     return new Response('App carregado', { headers: { 'Content-Type': 'text/plain' } });
   },
 
@@ -3184,7 +3349,7 @@ ${bookingUrl}`,
       const dateFormatted = targetAppointment.date ? targetAppointment.date.split('-').reverse().join('/') : '';
       const confirmResponseText = `Perfeito, *${clientName}*! Seu agendamento para o dia *${dateFormatted}* às *${targetAppointment.start_time}* com *${targetAppointment.barber_name}* está *confirmado* ✅.
 
-Te esperamos na barbearia!`;
+Te esperamos na ${organization.name || 'nossa equipe'}!`;
       await sendWhatsAppTextMessage(senderPhoneRaw, confirmResponseText, phoneNumberId, env);
       return;
     }
@@ -3362,7 +3527,7 @@ async function getWhatsAppRemindersStatus(env: Env, ownerEmail: string) {
     const [h, m] = String(app.start_time || '').split(':').map(Number);
     const startMinutes = (h || 0) * 60 + (m || 0);
     const diffMinutes = startMinutes - currentMinutes;
-    if (diffMinutes >= 15 && diffMinutes <= 150) {
+    if (diffMinutes >= 105 && diffMinutes <= 135) {
       pendingInWindow++;
     }
   }
@@ -3449,11 +3614,20 @@ async function runScheduledWhatsAppReminders(
         const startMinutes = (h || 0) * 60 + (m || 0);
         const diffMinutes = startMinutes - currentMinutes;
 
-        // Janela de lembrete: entre 15 minutos e 150 minutos (2h30) antes do horário marcado
-        if (diffMinutes >= 15 && diffMinutes <= 150) {
+        // Janela única: o cron roda a cada 15 min; evita reenviar o mesmo lembrete
+        // em várias execuções antes do horário.
+        if (diffMinutes >= 105 && diffMinutes <= 135) {
           const rawPhone = String(app.client_phone || '').replace(/\D/g, '');
           if (rawPhone.length < 10) continue;
           const internationalPhone = rawPhone.length <= 11 ? `55${rawPhone}` : rawPhone;
+
+          // Claim atômico no D1: snapshots administrativos podem chegar atrasados
+          // e restaurar reminder_sent_at, então o snapshot não pode ser a única trava.
+          const reminderKey = `whatsapp_reminder:${slug}:${String(app.id)}`;
+          const claim = await env.DB.prepare(
+            'INSERT OR IGNORE INTO app_store (key, value, expires_at, updated_at) VALUES (?, ?, NULL, ?)'
+          ).bind(reminderKey, new Date().toISOString(), Date.now()).run();
+          if (Number(claim.meta?.changes ?? claim.changes) !== 1) continue;
 
           const clientName = String(app.client_name || 'Cliente').trim();
           const barberName = String(app.barber_name || 'Profissional').trim();
@@ -3515,6 +3689,7 @@ async function runScheduledWhatsAppReminders(
               target_tab: 'agenda',
             }, ...existingNotifs].slice(0, 100);
           } else {
+            await dbDelete(env, reminderKey);
             errorsCount++;
           }
         }

@@ -47,10 +47,10 @@ export const BarberAvatar: React.FC<BarberAvatarProps> = ({
   // Ícone de perfil padrão (sem ser foto de pessoa humana)
   return (
     <div
-      className={`${sizeClasses[size]} profile-avatar bg-gradient-to-br from-amber-500/20 to-emerald-500/20 border border-amber-500/30 flex items-center justify-center text-amber-400 font-bold shadow-sm shrink-0 ${className}`}
+      className={`${sizeClasses[size]} profile-avatar bg-[var(--brand-accent-soft)] border border-[var(--brand-color)] flex items-center justify-center text-[var(--brand-accent-text)] font-bold shrink-0 ${className}`}
       title={name}
     >
-      <User className={`${iconSizes[size]} text-amber-400`} />
+      <User className={`${iconSizes[size]} text-[var(--brand-accent-text)]`} />
     </div>
   );
 };

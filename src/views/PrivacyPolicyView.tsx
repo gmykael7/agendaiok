@@ -6,7 +6,7 @@ import { PageSeo } from '../components/common/PageSeo';
 
 export const PrivacyPolicyView: React.FC = () => {
   return (
-    <main className="min-h-screen bg-[#070B14] text-slate-200 py-10 px-4 sm:px-6 lg:px-8">
+    <main className="min-h-screen min-h-[100dvh] bg-[#0B0D13] text-slate-200 py-10 px-4 sm:px-6 lg:px-8">
       <PageSeo title="Política de Privacidade | AgendAI" description="Saiba como o AgendAI coleta, utiliza, protege e permite a exclusão de dados pessoais em conformidade com a LGPD." path="/privacidade" structuredData={{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Política de Privacidade do AgendAI', url: 'https://meuagendai.fun/privacidade', inLanguage: 'pt-BR' }} />
       <div className="max-w-3xl mx-auto space-y-8">
         {/* CABEÇALHO */}

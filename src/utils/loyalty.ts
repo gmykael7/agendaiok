@@ -1,4 +1,5 @@
 import { Client, Organization } from '../types';
+import { getBusinessTerminology } from './businessType';
 
 export const DEFAULT_LOYALTY_TARGET = 10;
 export const DEFAULT_LOYALTY_REWARD = '1 Corte Grátis';
@@ -10,7 +11,7 @@ export function getLoyaltyTarget(org?: Partial<Organization> | null): number {
 
 export function getLoyaltyRewardDescription(org?: Partial<Organization> | null): string {
   const desc = org?.loyalty_reward_description?.trim();
-  return desc || DEFAULT_LOYALTY_REWARD;
+  return desc || getBusinessTerminology(org).loyaltyExample;
 }
 
 export interface LoyaltyProgress {

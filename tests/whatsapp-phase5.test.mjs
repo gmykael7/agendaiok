@@ -16,6 +16,7 @@ async function compile(contents) {
 }
 
 const { processWhatsAppEvent } = await compile("export { processWhatsAppEvent } from './src/integrations/whatsapp/processor';");
+const { findCustomerAppointments } = await compile("export { findCustomerAppointments } from './src/integrations/whatsapp/booking';");
 const { assistantToday, assistantAddDays } = await compile("export { assistantToday, assistantAddDays } from './src/services/bookingAssistant';");
 const tomorrow = assistantAddDays(assistantToday(), 1);
 
@@ -71,6 +72,30 @@ function getStoredPayload(DB, email) {
   const row = DB.prepare('SELECT value FROM app_store WHERE key = ?').bind(`user:${email}`).first();
   return JSON.parse(row.value);
 }
+
+test('consulta pelo WhatsApp respeita o fuso da barbearia na virada do dia', () => {
+  const payload = {
+    org: { timezone: 'America/Fortaleza' },
+    appointments: [{
+      id: 'appt-timezone', date: '2026-11-27', start_time: '23:00',
+      client_phone: '(84) 99999-1111', status: 'scheduled',
+    }],
+  };
+  const now = new Date('2026-11-28T02:30:00.000Z'); // 23:30 de 27/11 em Fortaleza
+  assert.equal(findCustomerAppointments(payload, '5584999991111', now).length, 1);
+});
+
+test('consulta agendamentos do app/site com telefone local e WhatsApp com DDI', () => {
+  const payload = {
+    org: { timezone: 'America/Fortaleza' },
+    appointments: [{
+      id: 'appt-public', date: '2026-11-27', start_time: '17:00',
+      client_phone: '84981937580', status: 'confirmed',
+    }],
+  };
+  const now = new Date('2026-11-27T18:00:00.000Z');
+  assert.equal(findCustomerAppointments(payload, '5584981937580', now).length, 1);
+});
 
 test('Fase 5: consulta de agendamentos lista agendamentos futuros do cliente', async (t) => {
   const calls = withMockedFetch(t, () => new Response('{}', { status: 200 }));

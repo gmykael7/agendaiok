@@ -54,6 +54,7 @@ const clientKey = (appointment: Appointment): string => {
 
 export const RelatoriosView: React.FC<RelatoriosViewProps> = ({ appointments, barbers, productSales = [] }) => {
   const [period, setPeriod] = useState<PeriodKey>('30d');
+  const [selectedDayDate, setSelectedDayDate] = useState<string | null>(null);
 
   const periodMeta = useMemo(() => {
     const today = new Date();
@@ -247,6 +248,7 @@ export const RelatoriosView: React.FC<RelatoriosViewProps> = ({ appointments, ba
             <button
               key={id}
               type="button"
+              aria-pressed={period === id}
               onClick={() => setPeriod(id)}
               className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all ${period === id ? 'bg-cyan-400/15 border-cyan-400/30 text-cyan-200' : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-white'}`}
             >
@@ -293,17 +295,36 @@ export const RelatoriosView: React.FC<RelatoriosViewProps> = ({ appointments, ba
           {metrics.daily.every((item) => item.revenue === 0) ? (
             <div className="h-44 flex items-center justify-center text-xs text-slate-500 rounded-2xl border border-dashed border-slate-800">Ainda não há faturamento neste período.</div>
           ) : (
-            <div className="h-52 flex items-end gap-1.5 sm:gap-2 overflow-x-auto pb-2">
-              {metrics.daily.map((item) => {
-                const height = Math.max(item.revenue > 0 ? 8 : 2, (item.revenue / maxDailyRevenue) * 100);
-                return (
-                  <div key={item.date} className="min-w-[32px] flex-1 h-full flex flex-col justify-end items-center gap-1.5 group" title={`${formatShortDate(item.date)} • ${formatMoney(item.revenue)} • ${item.count} atendimentos`}>
-                    <span className="text-[9px] text-slate-500 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">{formatMoney(item.revenue)}</span>
-                    <div className="w-full max-w-12 rounded-t-xl bg-gradient-to-t from-cyan-500/55 to-emerald-400/80 border border-cyan-300/10" style={{ height: `${height}%` }} />
-                    <span className="text-[9px] text-slate-500 font-mono">{formatShortDate(item.date)}</span>
-                  </div>
-                );
-              })}
+            <div className="space-y-2">
+              <div className="mask-scroll-x h-52 flex items-end gap-1.5 sm:gap-2 overflow-x-auto pb-2 px-3">
+                {metrics.daily.map((item) => {
+                  const height = Math.max(item.revenue > 0 ? 8 : 2, (item.revenue / maxDailyRevenue) * 100);
+                  const isSelected = selectedDayDate === item.date;
+                  return (
+                    <button
+                      key={item.date}
+                      type="button"
+                      onClick={() => setSelectedDayDate((prev) => (prev === item.date ? null : item.date))}
+                      aria-pressed={isSelected}
+                      aria-label={`${formatShortDate(item.date)}: ${formatMoney(item.revenue)} em ${item.count} atendimentos`}
+                      title={`${formatShortDate(item.date)} • ${formatMoney(item.revenue)} • ${item.count} atendimentos`}
+                      className="min-w-[34px] flex-1 h-full flex flex-col justify-end items-center gap-1.5 group focus:outline-none"
+                    >
+                      <span className={`text-[9px] whitespace-nowrap transition-opacity ${isSelected ? 'text-cyan-300 font-bold opacity-100' : 'text-slate-500 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'}`}>{formatMoney(item.revenue)}</span>
+                      <div className={`w-full max-w-12 rounded-t-xl border transition-opacity ${isSelected ? 'bg-[var(--brand-color)] opacity-100 ring-2 ring-white/40' : 'bg-[var(--brand-color)] opacity-85 border-[var(--brand-color)]'}`} style={{ height: `${height}%` }} />
+                      <span className={`text-[9px] font-mono ${isSelected ? 'text-white font-bold' : 'text-slate-500'}`}>{formatShortDate(item.date)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              {selectedDayDate && (() => {
+                const picked = metrics.daily.find((d) => d.date === selectedDayDate);
+                return picked ? (
+                  <p className="text-center text-[11px] font-semibold text-cyan-200">
+                    {formatShortDate(picked.date)}: <strong className="font-mono">{formatMoney(picked.revenue)}</strong> · {picked.count} {picked.count === 1 ? 'atendimento' : 'atendimentos'}
+                  </p>
+                ) : null;
+              })()}
             </div>
           )}
         </section>

@@ -52,6 +52,7 @@ export const getPublicBookingDateStatus = ({
   dateStr,
   now = new Date(),
   recurringSchedules,
+  durationMinutes,
 }: {
   org: Organization;
   services: Service[];
@@ -60,6 +61,7 @@ export const getPublicBookingDateStatus = ({
   dateStr: string;
   now?: Date;
   recurringSchedules?: RecurringSchedule[];
+  durationMinutes?: number;
 }): PublicBookingDateStatus => {
   if (org.closed_periods?.some((period) => period?.date === dateStr && period.all_day === true)) return 'closed';
 
@@ -67,17 +69,18 @@ export const getPublicBookingDateStatus = ({
   const activeBarbers = barbers.filter((barber) => barber.active !== false);
   if (activeServices.length === 0 || activeBarbers.length === 0) return 'unavailable';
 
-  // Antes da escolha do serviço, a menor duração revela se existe ao menos uma
-  // possibilidade real no dia sem prometer que todos os serviços ainda cabem.
-  const shortestDuration = Math.min(...activeServices.map((service) => Math.max(1, Number(service.duration_minutes) || 30)));
-  const slots = generateBusinessSlots(org, shortestDuration, 30);
+  // Usa a duração selecionada pelo cliente ou, antes da seleção, a menor duração do catálogo.
+  const requiredDuration = durationMinutes && durationMinutes > 0
+    ? durationMinutes
+    : Math.min(...activeServices.map((service) => Math.max(1, Number(service.duration_minutes) || 30)));
+  const slots = generateBusinessSlots(org, requiredDuration, 30);
   const todayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
 
   const hasAvailableSlot = activeBarbers.some((barber) => slots.some((time) => {
     if (dateStr === todayKey && timeToMinutes(time) <= currentMinutes) return false;
-    if (!isBookableBusinessDateTime(time, shortestDuration, dateStr, org)) return false;
-    return !isPublicTimeSlotOccupied(time, shortestDuration, barber.id, dateStr, appointments, undefined, recurringSchedules, services);
+    if (!isBookableBusinessDateTime(time, requiredDuration, dateStr, org)) return false;
+    return !isPublicTimeSlotOccupied(time, requiredDuration, barber.id, dateStr, appointments, undefined, recurringSchedules, services);
   }));
 
   return hasAvailableSlot ? 'available' : 'unavailable';

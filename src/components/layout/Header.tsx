@@ -7,6 +7,8 @@ import {
   CalendarDays,
   Scissors,
   Menu,
+  Settings,
+  LayoutGrid,
 } from 'lucide-react';
 import { BrandLogo } from '../common/BrandLogo';
 import { NotificationBell } from '../common/NotificationBell';
@@ -31,18 +33,49 @@ interface HeaderProps {
   onMarkNotificationRead?: (id: string) => void;
   onMarkAllNotificationsRead?: () => void;
   onNavigate?: (tab: TabType) => void;
+  onNavigateToSettings?: (tab: 'team' | 'services' | 'products' | 'general' | 'appearance' | 'users' | 'whatsapp') => void;
   assistantOpen?: boolean;
   onAssistantToggle?: () => void;
 }
 
 type SearchItem = {
   id: string;
-  targetId: string;
-  type: 'client' | 'appointment' | 'barber';
+  targetId?: string;
+  type: 'client' | 'appointment' | 'barber' | 'navigation';
   title: string;
   subtitle: string;
   tab: TabType;
+  settingsTab?: 'team' | 'services' | 'products' | 'general' | 'appearance' | 'users' | 'whatsapp';
 };
+
+const SEARCH_NAVIGATION: SearchItem[] = [
+  { id: 'nav-dashboard', type: 'navigation', title: 'Início', subtitle: 'Menu principal • painel', tab: 'dashboard' },
+  { id: 'nav-atendimentos', type: 'navigation', title: 'Atender', subtitle: 'Menu principal • atendimentos', tab: 'atendimentos' },
+  { id: 'nav-agenda', type: 'navigation', title: 'Agenda', subtitle: 'Menu principal • horários e agendamentos', tab: 'agenda' },
+  { id: 'nav-clientes', type: 'navigation', title: 'Clientes', subtitle: 'Menu principal • cadastro e histórico', tab: 'clientes' },
+  { id: 'nav-produtos', type: 'navigation', title: 'Produtos', subtitle: 'Menu principal • estoque e vendas', tab: 'produtos' },
+  { id: 'nav-caixa', type: 'navigation', title: 'Caixa', subtitle: 'Menu principal • financeiro', tab: 'caixa' },
+  { id: 'nav-comandas', type: 'navigation', title: 'Comandas', subtitle: 'Menu principal • consumo e pagamento', tab: 'comandas' },
+  { id: 'nav-assinaturas', type: 'navigation', title: 'Assinaturas', subtitle: 'Menu principal • planos', tab: 'assinaturas' },
+  { id: 'nav-campanhas', type: 'navigation', title: 'Campanhas', subtitle: 'Menu principal • divulgação', tab: 'campanhas' },
+  { id: 'nav-relatorios', type: 'navigation', title: 'Relatórios', subtitle: 'Menu principal • resultados', tab: 'relatorios' },
+  { id: 'nav-ajustes', type: 'navigation', title: 'Ajustes', subtitle: 'Menu principal • configurações gerais', tab: 'ajustes', settingsTab: 'general' },
+  { id: 'setting-profile', type: 'navigation', title: 'Perfil do estabelecimento', subtitle: 'Ajustes • nome, contato e endereço', tab: 'ajustes', settingsTab: 'general' },
+  { id: 'setting-hours', type: 'navigation', title: 'Horários de funcionamento', subtitle: 'Ajustes • abertura, fechamento e pausas', tab: 'ajustes', settingsTab: 'general' },
+  { id: 'setting-appearance', type: 'navigation', title: 'Aparência e tema', subtitle: 'Ajustes • cores e identidade visual', tab: 'ajustes', settingsTab: 'appearance' },
+  { id: 'setting-team', type: 'navigation', title: 'Equipe e comissões', subtitle: 'Ajustes • profissionais e comissões', tab: 'ajustes', settingsTab: 'team' },
+  { id: 'setting-services', type: 'navigation', title: 'Catálogo de serviços', subtitle: 'Ajustes • serviços e preços', tab: 'ajustes', settingsTab: 'services' },
+  { id: 'setting-products', type: 'navigation', title: 'Produtos e estoque', subtitle: 'Ajustes • produtos cadastrados', tab: 'ajustes', settingsTab: 'products' },
+  { id: 'setting-users', type: 'navigation', title: 'Usuários e permissões', subtitle: 'Ajustes • acessos da equipe', tab: 'ajustes', settingsTab: 'users' },
+  { id: 'setting-whatsapp', type: 'navigation', title: 'WhatsApp', subtitle: 'Ajustes • conexão e mensagens', tab: 'ajustes', settingsTab: 'whatsapp' },
+];
+
+const normalizeSearchText = (value: string) => value
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .toLocaleLowerCase('pt-BR')
+  .replace(/[^\p{L}\p{N}]+/gu, ' ')
+  .trim();
 
 export const Header: React.FC<HeaderProps> = ({
   org,
@@ -55,6 +88,7 @@ export const Header: React.FC<HeaderProps> = ({
   onMarkNotificationRead,
   onMarkAllNotificationsRead,
   onNavigate,
+  onNavigateToSettings,
   assistantOpen = false,
   onAssistantToggle,
 }) => {
@@ -62,8 +96,9 @@ export const Header: React.FC<HeaderProps> = ({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const searchContainerRef = useRef<HTMLDivElement | null>(null);
 
-  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedQuery = normalizeSearchText(query);
   const establishmentName = org?.name?.trim() || 'AgendAI';
   useEffect(() => {
     if (isSearchExpanded) {
@@ -71,14 +106,43 @@ export const Header: React.FC<HeaderProps> = ({
     }
   }, [isSearchExpanded]);
 
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setIsSearchExpanded(true);
+      } else if (event.key === 'Escape' && isSearchExpanded) {
+        setQuery('');
+        setIsSearchExpanded(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isSearchExpanded]);
+
+  useEffect(() => {
+    if (!isSearchExpanded) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(event.target as Node)) {
+        setIsSearchExpanded(false);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    return () => document.removeEventListener('mousedown', onPointerDown);
+  }, [isSearchExpanded]);
+
   const searchResults = useMemo<SearchItem[]>(() => {
     if (normalizedQuery.length < 2) return [];
 
-    const result: SearchItem[] = [];
+    const terms = normalizedQuery.split(/\s+/).filter(Boolean);
+    const matches = (value: string) => {
+      const normalized = normalizeSearchText(value);
+      return terms.every((term) => normalized.includes(term));
+    };
+    const result: SearchItem[] = SEARCH_NAVIGATION.filter((item) => matches(`${item.title} ${item.subtitle}`));
 
     clients.forEach((client) => {
-      const haystack = `${client.name} ${client.phone}`.toLowerCase();
-      if (haystack.includes(normalizedQuery)) {
+      if (matches(`${client.name} ${client.phone}`)) {
         result.push({
           id: `client-${client.id}`,
           targetId: client.id,
@@ -91,8 +155,7 @@ export const Header: React.FC<HeaderProps> = ({
     });
 
     appointments.forEach((app) => {
-      const haystack = `${app.client_name} ${app.client_phone} ${app.service_name} ${app.barber_name} ${app.start_time}`.toLowerCase();
-      if (haystack.includes(normalizedQuery)) {
+      if (matches(`${app.client_name} ${app.client_phone} ${app.service_name} ${app.barber_name} ${app.start_time}`)) {
         result.push({
           id: `appointment-${app.id}`,
           targetId: app.id,
@@ -105,8 +168,7 @@ export const Header: React.FC<HeaderProps> = ({
     });
 
     barbers.forEach((barber) => {
-      const haystack = `${barber.full_name} ${barber.phone} ${barber.role}`.toLowerCase();
-      if (haystack.includes(normalizedQuery)) {
+      if (matches(`${barber.full_name} ${barber.phone} ${barber.role}`)) {
         result.push({
           id: `barber-${barber.id}`,
           targetId: barber.id,
@@ -118,19 +180,54 @@ export const Header: React.FC<HeaderProps> = ({
       }
     });
 
-    return result.slice(0, 8);
+    const score = (item: SearchItem) => {
+      const title = normalizeSearchText(item.title);
+      return title === normalizedQuery ? 0 : title.startsWith(normalizedQuery) ? 1 : item.type === 'navigation' ? 2 : 3;
+    };
+    return result.sort((a, b) => score(a) - score(b)).slice(0, 12);
   }, [normalizedQuery, clients, appointments, barbers]);
 
   const handleResultClick = (item: SearchItem) => {
-    if (item.type === 'appointment') setAgendaFocus(item.targetId);
-    if (item.type === 'client') setClientSearchFocus(item.targetId);
-    if (item.type === 'barber') setBarberSearchFocus(item.targetId);
-    onNavigate?.(item.tab);
+    if (item.type === 'appointment' && item.targetId) setAgendaFocus(item.targetId);
+    if (item.type === 'client' && item.targetId) setClientSearchFocus(item.targetId);
+    if (item.type === 'barber' && item.targetId) setBarberSearchFocus(item.targetId);
+    if (item.settingsTab) onNavigateToSettings?.(item.settingsTab);
+    else onNavigate?.(item.tab);
     setQuery('');
     setIsSearchExpanded(false);
   };
 
   const unreadCount = unreadNotificationCount(notifications);
+  const syncMeta = {
+    ok: {
+      dot: 'bg-emerald-500',
+      text: 'text-[var(--app-text-muted)]',
+      label: 'Sincronizado',
+      sub: 'Painel online',
+      pulse: false,
+    },
+    saved: {
+      dot: 'bg-emerald-500',
+      text: 'text-emerald-600 dark:text-emerald-300',
+      label: 'Salvo',
+      sub: 'Alterações salvas',
+      pulse: false,
+    },
+    warn: {
+      dot: 'bg-amber-500',
+      text: 'text-amber-700 dark:text-amber-300',
+      label: IS_DEMO ? 'Demonstração' : 'Pendente',
+      sub: IS_DEMO ? 'Modo demonstração' : 'Pendência ao sincronizar',
+      pulse: true,
+    },
+    offline: {
+      dot: 'bg-rose-500',
+      text: 'text-rose-600 dark:text-rose-300',
+      label: 'Sem conexão',
+      sub: 'Sem conexão com a nuvem',
+      pulse: true,
+    },
+  }[syncTone];
 
   return (
     <header className="app-header safe-header sticky top-0 z-40 shrink-0 border-b border-slate-800 px-3 py-2.5 sm:px-6 lg:px-8">
@@ -143,7 +240,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onOpenSidebar}
               aria-label="Abrir menu principal"
               aria-controls="app-sidebar"
-              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-slate-300 transition-colors hover:bg-slate-800 md:hidden"
+              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-support-soft)] hover:text-[var(--app-text-primary)] md:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -162,31 +259,31 @@ export const Header: React.FC<HeaderProps> = ({
 
           <div className="min-w-0 flex-1">
             <h1
-              className="truncate text-sm font-bold leading-tight tracking-tight text-white sm:text-lg"
+              className="truncate text-sm font-bold leading-tight tracking-tight text-[var(--app-text-primary)] sm:text-lg"
               title={establishmentName}
             >
               {establishmentName}
             </h1>
-            <p className="mt-0.5 hidden min-w-0 items-center gap-1.5 text-[11px] font-medium text-slate-400 sm:flex">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-              <span className="truncate">Painel online</span>
+            <p className="mt-0.5 hidden min-w-0 items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-muted)] sm:flex">
+              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${syncMeta.dot} ${syncMeta.pulse ? 'animate-pulse' : ''}`} aria-hidden="true" />
+              <span className="truncate">{syncMeta.sub}</span>
             </p>
           </div>
         </div>
 
         {/* CENTRO / EXPANSÍVEL: BUSCA FLUIDA */}
         {isSearchExpanded ? (
-          <div className="relative flex-1 max-w-xl mx-auto animate-fadeIn">
+          <div ref={searchContainerRef} className="relative flex-1 max-w-xl mx-auto animate-fadeIn">
             <div className="relative flex items-center">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={2} />
               <input
                 ref={searchInputRef}
                 type="search"
-                aria-label="Pesquisar cliente, agendamento ou profissional"
+                aria-label="Pesquisar páginas, ajustes, clientes, agendamentos ou profissionais"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Pesquisar cliente, telefone ou profissional..."
-                className="w-full rounded-2xl bg-slate-900/90 pl-10 pr-10 py-2.5 text-xs text-white placeholder:text-slate-500 border border-slate-700/60 shadow-lg focus:outline-none focus:border-emerald-500/50"
+                placeholder="Busque uma tela, ajuste, cliente ou horário..."
+                className="w-full rounded-[14px] bg-[var(--app-surface-dark)] pl-10 pr-10 py-2.5 text-xs text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] border border-[var(--app-border-color)] focus:outline-none focus:border-[var(--brand-color)]"
               />
               <button
                 type="button"
@@ -195,32 +292,32 @@ export const Header: React.FC<HeaderProps> = ({
                   setQuery('');
                   setIsSearchExpanded(false);
                 }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors min-w-[44px] min-h-[44px] inline-flex items-center justify-center"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)] rounded-[10px] hover:bg-[var(--app-support-soft)] transition-colors min-w-[40px] min-h-[40px] inline-flex items-center justify-center"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" strokeWidth={2} />
               </button>
             </div>
 
             {normalizedQuery.length >= 2 && (
-              <div className="absolute top-full left-0 right-0 mt-2 rounded-2xl bg-[#08101f] border border-slate-700/60 p-2 shadow-[0_12px_40px_rgba(0,0,0,0.4)] z-50 max-h-[60dvh] overflow-y-auto animate-scaleUp">
+              <div className="absolute top-full left-0 right-0 mt-2 rounded-[16px] bg-[var(--app-surface-elevated)] border border-[var(--app-border-elevated)] p-2 shadow-xl z-50 max-h-[60dvh] overflow-y-auto animate-scaleUp">
                 {searchResults.length === 0 ? (
-                  <p className="px-3 py-4 text-center text-xs text-slate-400">Nenhum resultado encontrado.</p>
+                  <p className="px-3 py-4 text-center text-xs text-[var(--app-text-muted)]">Nenhum resultado encontrado.</p>
                 ) : (
                   searchResults.map((item) => {
-                    const Icon = item.type === 'client' ? UserRound : item.type === 'appointment' ? CalendarDays : Scissors;
+                    const Icon = item.type === 'client' ? UserRound : item.type === 'appointment' ? CalendarDays : item.type === 'barber' ? Scissors : item.settingsTab ? Settings : LayoutGrid;
                     return (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => handleResultClick(item)}
-                        className="w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left hover:bg-slate-800/70 transition-colors"
+                        className="w-full flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-left hover:bg-[var(--app-support-soft)] transition-colors"
                       >
-                        <span className="w-8 h-8 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
-                          <Icon className="w-4 h-4 text-emerald-400" />
+                        <span className="w-8 h-8 rounded-[8px] bg-[var(--app-support-soft)] flex items-center justify-center shrink-0">
+                          <Icon className="w-4 h-4 text-[var(--app-text-primary)]" strokeWidth={2} />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-semibold text-white truncate">{item.title}</span>
-                          <span className="block text-[10px] text-slate-400 truncate">{item.subtitle}</span>
+                          <span className="block text-xs font-semibold text-[var(--app-text-primary)] truncate">{item.title}</span>
+                          <span className="block text-[10px] text-[var(--app-text-muted)] truncate">{item.subtitle}</span>
                         </span>
                       </button>
                     );
@@ -232,36 +329,29 @@ export const Header: React.FC<HeaderProps> = ({
         ) : null}
 
         {/* LADO DIREITO: AÇÕES ESSENCIAIS */}
-        <div className="header-action-cluster flex shrink-0 items-center gap-0.5 sm:gap-1 sm:rounded-xl sm:border sm:border-slate-800 sm:bg-slate-950/40 sm:p-1">
-          {!isSearchExpanded && (() => {
-            const tones = {
-              ok: { dot: 'bg-slate-400', text: 'text-slate-400', label: 'Sincronizado' },
-              saved: { dot: 'bg-emerald-400', text: 'text-emerald-300', label: 'Salvo' },
-              warn: { dot: 'bg-amber-400', text: 'text-amber-300', label: IS_DEMO ? 'Demonstração' : 'Não salvo' },
-              offline: { dot: 'bg-rose-400', text: 'text-rose-300', label: 'Sem conexão' },
-            } as const;
-            const t = tones[syncTone];
-            return (
-              <span
-                role="status"
-                aria-live="polite"
-                title={t.label}
-                className={`hidden sm:inline-flex items-center gap-1.5 rounded-full bg-slate-900/60 px-2.5 py-1 text-[11px] font-semibold ${t.text}`}
-              >
-                <span className={`h-1.5 w-1.5 rounded-full ${t.dot} ${syncTone === 'warn' || syncTone === 'offline' ? 'animate-pulse' : ''}`} aria-hidden="true" />
-                {t.label}
-              </span>
-            );
-          })()}
+        <div className="header-action-cluster flex shrink-0 items-center gap-0.5 sm:gap-1 sm:rounded-[14px] sm:border sm:border-[var(--app-border-color)] sm:bg-[var(--app-surface-dark)] sm:p-1">
+          {!isSearchExpanded && (
+            <span
+              role="status"
+              aria-live="polite"
+              title={syncMeta.label}
+              className={`hidden sm:inline-flex items-center gap-1.5 rounded-full bg-[var(--app-support-soft)] px-2.5 py-1 text-[11px] font-semibold ${syncMeta.text}`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${syncMeta.dot} ${syncMeta.pulse ? 'animate-pulse' : ''}`} aria-hidden="true" />
+              {syncMeta.label}
+            </span>
+          )}
           {!isSearchExpanded && (
             <button
               type="button"
               onClick={() => setIsSearchExpanded(true)}
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-300 transition-colors hover:bg-slate-800 hover:text-white"
-              title="Pesquisar..."
+              className="flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-[10px] lg:px-2.5 text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-support-soft)] hover:text-[var(--app-text-primary)]"
+              title="Pesquisar no sistema (Ctrl+K / ⌘K)"
               aria-label="Abrir pesquisa"
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-4 h-4 shrink-0" strokeWidth={2} />
+              <span className="hidden lg:inline text-xs font-medium">Buscar</span>
+              <kbd className="hidden xl:inline-flex items-center rounded border border-[var(--app-border-color)] px-1.5 py-0.5 text-[10px] font-mono opacity-75">⌘K</kbd>
             </button>
           )}
 
@@ -269,7 +359,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onAssistantToggle}
-              className={`group hidden h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-2.5 transition-colors sm:flex ${assistantOpen ? 'bg-emerald-500/15 text-emerald-200' : 'text-slate-300 hover:bg-slate-800 hover:text-white'}`}
+              className={`group flex h-11 min-w-11 items-center justify-center gap-2 rounded-[10px] px-2.5 transition-colors ${assistantOpen ? 'bg-[var(--brand-accent-soft)] text-[var(--app-text-primary)]' : 'text-[var(--app-text-muted)] hover:bg-[var(--app-support-soft)] hover:text-[var(--app-text-primary)]'}`}
               title="Como posso ajudar?"
               aria-label="Abrir assistente: Como posso ajudar?"
               aria-expanded={assistantOpen}
@@ -280,24 +370,23 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {unreadCount > 0 && (
-            <button
-              type="button"
-              onClick={() => setNotificationsOpen((prev) => !prev)}
-              className="relative h-11 w-11 rounded-xl flex items-center justify-center transition-all duration-200 active:scale-95 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/15"
-              title="Central de notificações"
-              aria-label={`Central de notificações, ${unreadCount} não lidas`}
-              aria-expanded={notificationsOpen}
-            >
-              <NotificationBell key={org?.id || 'no-org'} notifications={notifications} open={notificationsOpen} />
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => setNotificationsOpen((prev) => !prev)}
+            className="relative h-11 w-11 rounded-[10px] flex items-center justify-center transition-all duration-200 active:scale-95 bg-[var(--app-support-soft)] text-[var(--app-text-primary)] hover:brightness-95"
+            title="Central de notificações"
+            aria-label={unreadCount > 0 ? `Central de notificações, ${unreadCount} não lidas` : 'Central de notificações'}
+            aria-expanded={notificationsOpen}
+          >
+            <NotificationBell key={org?.id || 'no-org'} notifications={notifications} open={notificationsOpen} />
+          </button>
         </div>
       </div>
 
       <NotificationCenterModal
         open={notificationsOpen}
         onClose={() => setNotificationsOpen(false)}
+        org={org}
         notifications={notifications}
         onMarkNotificationRead={onMarkNotificationRead}
         onMarkAllNotificationsRead={onMarkAllNotificationsRead}

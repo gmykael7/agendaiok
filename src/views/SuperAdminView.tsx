@@ -1,11 +1,11 @@
-import { appConfirm } from '../components/common/ConfirmDialog';
+import { appConfirm, appToast } from '../components/common/ConfirmDialog';
 import { Modal } from "../components/common/Modal";
 import React, { useEffect, useMemo, useState } from 'react';
 import { 
   Building2, CheckCircle2, Clock3, ExternalLink, Loader2, LockKeyhole, 
   Search, ShieldCheck, Sparkles, UsersRound, Ban, CalendarDays, RefreshCw,
   LayoutDashboard, MessageSquare, Phone, Mail, User, Scissors, Tv,
-  TrendingUp, X, Filter, ChevronRight, Award, Sun, Moon
+  TrendingUp, X, Filter, ChevronRight, Award, Sun, Moon, Eye, EyeOff
 } from 'lucide-react';
 import { BrandLogo } from '../components/common/BrandLogo';
 import { BrandLoader } from '../components/common/AppLoader';
@@ -44,9 +44,12 @@ export const SuperAdminView: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [error, setError] = useState('');
+  const [modalError, setModalError] = useState('');
   const [authorized, setAuthorized] = useState(false);
   const [canBootstrap, setCanBootstrap] = useState(false);
   const [configured, setConfigured] = useState(false);
@@ -72,9 +75,11 @@ export const SuperAdminView: React.FC = () => {
     applyAppTheme(nextMode);
   };
 
-  const load = async () => {
+  const load = async (options?: { silent?: boolean }) => {
+    const silent = options?.silent === true;
     setError('');
-    setLoading(true);
+    if (silent) setRefreshing(true);
+    else setLoading(true);
     try {
       const status = await getSuperAdminStatus();
       setAuthorized(status.authorized);
@@ -86,10 +91,11 @@ export const SuperAdminView: React.FC = () => {
         setTenants(list);
       }
     } catch (e: any) {
-      setAuthorized(false);
+      if (!silent) setAuthorized(false);
       setError(e?.message || 'Falha ao carregar o painel.');
     } finally { 
-      setLoading(false); 
+      setLoading(false);
+      setRefreshing(false);
     }
   };
 
@@ -171,18 +177,21 @@ export const SuperAdminView: React.FC = () => {
       if (!confirmed) return;
     }
     setSaving(true); 
-    setError('');
+    setModalError('');
     try {
       await updateSuperAdminTenant({ 
         email: editing.email, 
         status: editing.status, 
         plan: editing.plan, 
-        due_date: editing.due_date 
+        due_date: editing.due_date,
+        tv_paid_enabled: editing.tv_paid_enabled,
+        tv_trial_ends_at: editing.tv_trial_ends_at,
       });
-      setEditing(null); 
-      await load();
+      setEditing(null);
+      appToast(`Estabelecimento "${editing.name}" atualizado!`);
+      await load({ silent: true });
     } catch (err: any) { 
-      setError(err?.message || 'Falha ao salvar alterações.'); 
+      setModalError(err?.message || 'Falha ao salvar alterações.'); 
     } finally { 
       setSaving(false); 
     }
@@ -190,7 +199,7 @@ export const SuperAdminView: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="superadmin-view min-h-screen bg-[#070d18] text-white flex items-center justify-center p-6">
+      <div className="superadmin-view min-h-screen min-h-[100dvh] bg-[var(--app-bg-color,#0B0D13)] text-white flex items-center justify-center p-6">
         <BrandLoader size={64} label="Carregando painel administrativo..." />
       </div>
     );
@@ -199,7 +208,7 @@ export const SuperAdminView: React.FC = () => {
   // TELA DE LOGIN / BOOTSTRAP DO SUPER ADMIN
   if (!authorized) {
     return (
-      <div className="superadmin-view min-h-screen bg-[#070d18] text-white flex items-center justify-center p-4">
+      <div className="superadmin-view min-h-screen min-h-[100dvh] bg-[var(--app-bg-color,#0B0D13)] text-white flex items-center justify-center p-4">
         <div className="w-full max-w-md rounded-3xl border border-slate-800 bg-[#0d1728] p-6 sm:p-8 shadow-2xl relative overflow-hidden">
           <div className="absolute top-4 right-4 z-10">
             <button
@@ -242,15 +251,25 @@ export const SuperAdminView: React.FC = () => {
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">Senha de acesso</label>
-                <input 
-                  type="password" 
-                  required
-                  value={password} 
-                  onChange={e => setPassword(e.target.value)} 
-                  placeholder="••••••••" 
-                  className="w-full rounded-xl bg-slate-950 border border-slate-700/80 px-4 py-3 text-sm text-white outline-none focus:border-cyan-400" 
-                />
+                <label htmlFor="superadmin-password" className="block text-xs font-semibold text-slate-400 mb-1">Senha de acesso</label>
+                <div className="relative">
+                  <input id="superadmin-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password} 
+                    onChange={e => setPassword(e.target.value)} 
+                    placeholder="••••••••" 
+                    className="w-full rounded-xl bg-slate-950 border border-slate-700/80 px-4 py-3 pr-12 text-sm text-white outline-none focus:border-cyan-400" 
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(v => !v)}
+                    aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex min-h-[40px] min-w-[40px] items-center justify-center rounded-lg text-slate-400 hover:text-white"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
               <button 
                 type="submit"
@@ -296,7 +315,7 @@ export const SuperAdminView: React.FC = () => {
 
   // TELA PRINCIPAL DO SUPER ADMIN
   return (
-    <div className="superadmin-view min-h-screen bg-[#070d18] text-white p-4 sm:p-6 lg:p-8">
+    <div className="superadmin-view min-h-screen min-h-[100dvh] bg-[var(--app-bg-color,#0B0D13)] text-white p-4 sm:p-6 lg:p-8">
       <div className="max-w-[1600px] mx-auto space-y-6">
 
         {/* CABEÇALHO SUPERIOR */}
@@ -330,12 +349,14 @@ export const SuperAdminView: React.FC = () => {
               {themeMode === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-cyan-600" />}
             </button>
             <button 
-              onClick={() => void load()} 
-              disabled={loading}
+              type="button"
+              onClick={() => void load({ silent: true })} 
+              disabled={loading || refreshing}
               className="px-3.5 py-2.5 rounded-xl border border-slate-700/80 bg-slate-900/90 text-xs font-bold text-slate-200 hover:text-white hover:bg-slate-800 flex items-center gap-2 transition-all active:scale-95 disabled:opacity-50"
               title="Recarregar dados"
+              aria-label="Atualizar dados do painel"
             >
-              <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${refreshing ? 'animate-spin' : ''}`} />
               <span className="hidden sm:inline">Atualizar</span>
             </button>
             <a 
@@ -347,6 +368,15 @@ export const SuperAdminView: React.FC = () => {
             </a>
           </div>
         </header>
+
+        {error && (
+          <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-950/40 px-4 py-3 text-xs font-semibold text-rose-200">
+            <span>{error}</span>
+            <button type="button" onClick={() => setError('')} aria-label="Fechar aviso" className="inline-flex h-8 w-8 items-center justify-center rounded-lg hover:bg-rose-900/40">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
 
         {/* BARRA DE NAVEGAÇÃO: MENU À ESQUERDA | AÇÕES À DIREITA */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#0d1728] p-2 sm:p-2.5 rounded-2xl border border-slate-800 shadow-md">
@@ -780,8 +810,9 @@ export const SuperAdminView: React.FC = () => {
                     {/* BOTÕES DE AÇÃO NO RODAPÉ DO CARD */}
                     <div className="mt-4 pt-3.5 border-t border-slate-800/80 flex items-center gap-2">
                       <button
-                        onClick={() => setEditing({ ...t })}
-                        className="flex-1 py-2 px-3 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-black text-center transition-all active:scale-95 shadow-sm shadow-cyan-400/20"
+                        type="button"
+                        onClick={() => { setModalError(''); setEditing({ ...t }); }}
+                        className="flex-1 min-h-11 py-2 px-3 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-black text-center transition-all active:scale-95 shadow-sm shadow-cyan-400/20"
                       >
                         Gerenciar
                       </button>
@@ -790,7 +821,8 @@ export const SuperAdminView: React.FC = () => {
                         href={publicBookingUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-2 rounded-xl border border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
+                        aria-label={`Abrir página pública de ${t.name}`}
+                        className="p-2 rounded-xl border border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors min-w-[44px] min-h-[44px] inline-flex items-center justify-center"
                         title="Abrir página pública de agendamento"
                       >
                         <ExternalLink className="w-4 h-4" />
@@ -800,7 +832,8 @@ export const SuperAdminView: React.FC = () => {
                         href={tvUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="p-2 rounded-xl border border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
+                        aria-label={`Abrir exibição em TV de ${t.name}`}
+                        className="p-2 rounded-xl border border-slate-700/80 bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors min-w-[44px] min-h-[44px] inline-flex items-center justify-center"
                         title="Abrir exibição em TV"
                       >
                         <Tv className="w-4 h-4" />
@@ -844,93 +877,128 @@ export const SuperAdminView: React.FC = () => {
         <Modal 
           label="Gerenciar barbearia" 
           onClose={() => setEditing(null)} 
-          className="fixed inset-0 z-[220] app-mobile-modal bg-black/80 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[220] app-mobile-modal bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-hidden"
         >
-          <div className="w-full max-w-lg rounded-3xl border border-slate-700/90 bg-[#0d1728] p-5 sm:p-6 shadow-2xl relative text-white animate-scaleUp">
-            <div className="flex justify-between items-start gap-3">
+          <div className="modal-shell-fixed w-full max-w-lg max-h-[92dvh] rounded-[24px] border border-[rgb(255_255_255/0.12)] bg-[#0d1728] shadow-2xl text-white animate-scaleUp">
+            <div className="modal-static-header flex justify-between items-start gap-3 border-b border-slate-800 p-5 sm:p-6 bg-[#0d1728]">
               <div>
                 <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-cyan-400">Gerenciar Estabelecimento</span>
                 <h3 className="text-xl font-black mt-1 text-white">{editing.name}</h3>
                 <p className="text-xs text-slate-400 mt-0.5 font-mono">{editing.email}</p>
               </div>
               <button 
+                type="button"
+                aria-label="Fechar janela"
                 onClick={() => setEditing(null)} 
-                className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800/80 transition-colors"
+                className="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-slate-800/80 transition-colors min-w-[44px] min-h-[44px] inline-flex items-center justify-center"
               >
-                ✕
+                <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-4 mt-6">
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Status da Conta</label>
-                <select 
-                  value={editing.status} 
-                  onChange={e => setEditing({ ...editing, status: e.target.value as TenantStatus })} 
-                  className="w-full rounded-xl bg-slate-950 border border-slate-700/80 px-3.5 py-3 text-sm text-white outline-none focus:border-cyan-400"
-                >
-                  <option value="active">Ativo (Acesso Liberado)</option>
-                  <option value="trial">Em Teste</option>
-                  <option value="suspended" disabled={editing.email === adminEmail}>
-                    Suspenso (Bloqueado)
-                  </option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Plano</label>
-                <select 
-                  value={editing.plan} 
-                  onChange={e => setEditing({ ...editing, plan: e.target.value as TenantPlan })} 
-                  className="w-full rounded-xl bg-slate-950 border border-slate-700/80 px-3.5 py-3 text-sm text-white outline-none focus:border-cyan-400"
-                >
-                  <option value="free">Grátis · 1 barbeiro</option>
-                  <option value="team">Equipe · {TEAM_PLAN_PRICE_LABEL}</option>
-                  <option value="trial">Teste (legado)</option>
-                  <option value="basic">Básico</option>
-                  <option value="professional">Profissional</option>
-                  <option value="premium">Premium</option>
-                </select>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">Data de Vencimento</label>
-                <input 
-                  type="date" 
-                  disabled={editing.plan === 'free'} 
-                  value={editing.plan === 'free' ? '' : editing.due_date || ''} 
-                  onChange={e => setEditing({ ...editing, due_date: e.target.value })} 
-                  className="w-full rounded-xl bg-slate-950 border border-slate-700/80 px-3.5 py-3 text-sm text-white outline-none focus:border-cyan-400 disabled:opacity-40"
-                />
-                {editing.plan === 'free' && (
-                  <span className="text-[11px] text-slate-500 mt-1 block">O plano grátis não possui cobrança ou vencimento.</span>
+            <form onSubmit={(e) => { e.preventDefault(); void saveTenant(); }} className="flex min-h-0 flex-1 flex-col">
+              <div className="modal-scroll-body p-5 sm:p-6 space-y-5">
+                {modalError && (
+                  <div role="alert" className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-3.5 py-2.5 text-xs font-semibold text-rose-200">
+                    {modalError}
+                  </div>
                 )}
+
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor="sa-tenant-status" className="block text-xs font-semibold text-slate-300 mb-1.5">Status da Conta</label>
+                    <select id="sa-tenant-status"
+                      value={editing.status} 
+                      onChange={e => setEditing({ ...editing, status: e.target.value as TenantStatus })} 
+                      className="w-full rounded-xl bg-slate-950 border border-slate-700/80 px-3.5 py-3 text-sm text-white outline-none focus:border-cyan-400"
+                    >
+                      <option value="active">Ativo (Acesso Liberado)</option>
+                      <option value="trial">Em Teste</option>
+                      <option value="suspended" disabled={editing.email === adminEmail}>
+                        Suspenso (Bloqueado)
+                      </option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="sa-tenant-plan" className="block text-xs font-semibold text-slate-300 mb-1.5">Plano</label>
+                    <select id="sa-tenant-plan"
+                      value={editing.plan} 
+                      onChange={e => setEditing({ ...editing, plan: e.target.value as TenantPlan })} 
+                      className="w-full rounded-xl bg-slate-950 border border-slate-700/80 px-3.5 py-3 text-sm text-white outline-none focus:border-cyan-400"
+                    >
+                      <option value="free">Grátis · 1 barbeiro</option>
+                      <option value="team">Equipe · {TEAM_PLAN_PRICE_LABEL}</option>
+                      <option value="trial">Teste (legado)</option>
+                      <option value="basic">Básico</option>
+                      <option value="professional">Profissional</option>
+                      <option value="premium">Premium</option>
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label htmlFor="sa-tenant-due" className="block text-xs font-semibold text-slate-300 mb-1.5">Data de Vencimento</label>
+                    <input id="sa-tenant-due"
+                      type="date" 
+                      disabled={editing.plan === 'free'} 
+                      value={editing.plan === 'free' ? '' : editing.due_date || ''} 
+                      onChange={e => setEditing({ ...editing, due_date: e.target.value })} 
+                      className="w-full rounded-xl bg-slate-950 border border-slate-700/80 px-3.5 py-3 text-sm text-white outline-none focus:border-cyan-400 disabled:opacity-40"
+                    />
+                    {editing.plan === 'free' && (
+                      <span className="text-[11px] text-slate-500 mt-1 block">O plano grátis não possui cobrança ou vencimento.</span>
+                    )}
+                  </div>
+
+                  <div className="sm:col-span-2 rounded-2xl border border-cyan-400/20 bg-cyan-400/5 p-4 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-black text-white">AgendAI TV · R$ 35,00</p>
+                        <p className="text-[11px] text-slate-400 mt-1">Controle de acesso e teste grátis de 30 dias.</p>
+                      </div>
+                      <button type="button" onClick={() => setEditing({ ...editing, tv_paid_enabled: !editing.tv_paid_enabled, tv_trial_ends_at: undefined })} className={`rounded-xl px-3 py-2 text-[11px] font-black ${editing.tv_paid_enabled ? 'bg-emerald-400 text-slate-950' : 'border border-slate-700 bg-slate-900 text-slate-300'}`}>
+                        {editing.tv_paid_enabled ? 'TV paga ativa' : 'Liberar paga'}
+                      </button>
+                    </div>
+                    <button type="button" onClick={() => setEditing({ ...editing, tv_paid_enabled: false, tv_trial_ends_at: new Date(Date.now() + 30 * 86400000).toISOString() })} className="w-full rounded-xl border border-amber-300/30 bg-amber-300/10 py-2.5 text-xs font-black text-amber-200">
+                      Iniciar teste grátis de 30 dias
+                    </button>
+                    {editing.tv_trial_ends_at && !editing.tv_paid_enabled && <p className="text-[11px] text-emerald-300">Teste até {new Date(editing.tv_trial_ends_at).toLocaleDateString('pt-BR')}</p>}
+                  </div>
+                </div>
+
+                <div className="rounded-2xl bg-slate-950/80 border border-slate-800 p-3.5 text-xs text-slate-400 leading-relaxed">
+                  {editing.email === adminEmail 
+                    ? 'ℹ️ Esta é a sua conta de Super Admin e está protegida contra suspensão acidental.' 
+                    : '⚠️ Ao suspender uma barbearia, o login administrativo, agendamentos públicos e a exibição de TV são imediatamente pausados.'}
+                </div>
               </div>
-            </div>
 
-            <div className="mt-5 rounded-2xl bg-slate-950/80 border border-slate-800 p-3.5 text-xs text-slate-400 leading-relaxed">
-              {editing.email === adminEmail 
-                ? 'ℹ️ Esta é a sua conta de Super Admin e está protegida contra suspensão acidental.' 
-                : '⚠️ Ao suspender uma barbearia, o login administrativo, agendamentos públicos e a exibição de TV são imediatamente pausados.'}
-            </div>
-
-            <div className="flex items-center gap-3 mt-6 pt-4 border-t border-slate-800">
-              <a 
-                href={getTvDisplayUrl(editing.slug)} 
-                target="_blank" 
-                rel="noreferrer" 
-                className="flex-1 text-center rounded-xl border border-slate-700/80 py-3 text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors"
-              >
-                Abrir TV
-              </a>
-              <button 
-                onClick={saveTenant} 
-                disabled={saving} 
-                className="flex-1 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 py-3 text-xs font-black transition-all active:scale-95 disabled:opacity-50 shadow-md shadow-cyan-400/20"
-              >
-                {saving ? 'Salvando...' : 'Salvar Alterações'}
-              </button>
-            </div>
+              <div className="modal-static-footer flex flex-wrap items-center gap-2.5 p-5 border-t border-slate-800 bg-[#0d1728]">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="min-h-11 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700"
+                >
+                  Cancelar
+                </button>
+                <a 
+                  href={getTvDisplayUrl(editing.slug)} 
+                  target="_blank" 
+                  rel="noreferrer" 
+                  className="min-h-11 inline-flex items-center justify-center rounded-xl border border-slate-700/80 px-4 py-2.5 text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800/80 transition-colors"
+                >
+                  Abrir TV
+                </a>
+                <button 
+                  type="submit"
+                  disabled={saving} 
+                  className="min-h-11 flex-1 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 px-4 py-2.5 text-xs font-black transition-all active:scale-95 disabled:opacity-50 shadow-md shadow-cyan-400/20"
+                >
+                  {saving ? 'Salvando...' : 'Salvar Alterações'}
+                </button>
+              </div>
+            </form>
           </div>
         </Modal>
       )}

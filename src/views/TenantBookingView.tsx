@@ -3,7 +3,7 @@ import {
   CheckCircle, Clock, Calendar, 
   MapPin, Phone, MessageSquare, ArrowLeft, User, 
   Sparkles, Check, ChevronLeft, ChevronRight, AlertCircle, Share2, Plus, CheckSquare, Square, Lock, ShoppingBag, ShoppingCart, Minus, PackageCheck, Image as ImageIcon,
-  Zap, Gift, Award, UserCheck, Smartphone, MapPinned, Globe2, Instagram, Facebook, AtSign, Youtube, LogOut
+  Zap, Gift, Award, UserCheck, Smartphone, MapPinned, Globe2, Instagram, Facebook, AtSign, Youtube, LogOut, X
 } from 'lucide-react';
 import { Organization, Service, Barber, Appointment, Product, WaitlistEntry, RecurringSchedule } from '../types';
 import { LoyaltyCardWidget } from '../components/loyalty/LoyaltyCardWidget';
@@ -26,6 +26,7 @@ import { getAppointmentAgendaUrl } from '../config/urls';
 import { gsap, MOTION_ALLOWED_QUERY, useGSAP } from '../utils/motion';
 import type { AppThemeMode } from '../config/theme';
 import { RecurringClientScheduleWidget } from '../components/public/RecurringClientScheduleWidget';
+import { getBusinessTerminology } from '../utils/businessType';
 
 interface TenantBookingViewProps {
   org: Organization;
@@ -129,29 +130,52 @@ const clearClientProfile = (): void => {
   } catch {}
 };
 
-// Fluxo curto, na ordem em que o cliente naturalmente decide.
-const BOOKING_STEP_LABELS = ['Barbeiro', 'Data', 'Horário', 'Serviço', 'Confirmar'];
+// Fluxo progressivo natural: O quê -> Com quem -> Quando (dia & hora) -> Quem é você & confirmar.
+const DEFAULT_BOOKING_STEP_LABELS = ['Serviço', 'Barbeiro', 'Data', 'Horário', 'Confirmar'];
+const BOOKING_STEP_HINTS = [
+  'O que você gostaria de fazer hoje?',
+  'Quem vai cuidar do seu visual?',
+  'Qual dia fica melhor para você?',
+  'Escolha o horário que combina com sua rotina.',
+  'Confira os detalhes e informe seus dados para confirmar.',
+];
 
-const BookingProgressStepper: React.FC<{ currentStep: number }> = ({ currentStep }) => {
+const BookingProgressStepper: React.FC<{
+  currentStep: number;
+  maxReachableStep: number;
+  onSelectStep: (step: 1 | 2 | 3 | 4 | 5) => void;
+  stepLabels?: string[];
+}> = ({ currentStep, maxReachableStep, onSelectStep, stepLabels = DEFAULT_BOOKING_STEP_LABELS }) => {
   return (
-    <div className="sticky top-0 z-20 -mx-1 mb-1 select-none rounded-2xl border border-slate-800/80 bg-[#121B2E]/95 px-2 py-2 backdrop-blur-md" aria-hidden="false">
-      <div className="flex items-center">
-        {BOOKING_STEP_LABELS.map((label, idx) => {
-          const stepNumber = idx + 1;
+    <div
+      className="booking-progress-stepper sticky top-2 z-20 mb-1 select-none rounded-[16px] border border-[rgb(255_255_255_/_0.12)] bg-[#121B2E]/95 px-3 py-2.5 backdrop-blur-md shadow-sm"
+      role="group"
+      aria-label={`Etapa ${currentStep} de ${stepLabels.length}: ${stepLabels[currentStep - 1]}`}
+    >
+      <div className="flex w-full items-center justify-center">
+        {stepLabels.map((label, idx) => {
+          const stepNumber = (idx + 1) as 1 | 2 | 3 | 4 | 5;
           const isCompleted = stepNumber < currentStep;
           const isActive = stepNumber === currentStep;
-          const isLast = idx === BOOKING_STEP_LABELS.length - 1;
+          const isReachable = stepNumber <= maxReachableStep;
+          const isLast = idx === stepLabels.length - 1;
 
           return (
             <React.Fragment key={label}>
-              <div className="flex flex-col items-center gap-1 shrink-0">
-                <div
+              <button
+                type="button"
+                disabled={!isReachable}
+                onClick={() => isReachable && onSelectStep(stepNumber)}
+                className={`flex flex-col items-center gap-1 shrink-0 focus:outline-none ${isReachable ? 'cursor-pointer' : 'cursor-default opacity-70'}`}
+                aria-current={isActive ? 'step' : undefined}
+              >
+                <span
                   className={`relative w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center text-[10px] sm:text-[11px] font-bold border transition-all duration-300 ${
                     isCompleted
-                      ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                      ? 'bg-[var(--brand-color)] border-[var(--brand-color)] text-[var(--brand-contrast-color)]'
                       : isActive
-                        ? 'bg-emerald-500/15 border-emerald-400 text-emerald-300 scale-110 shadow-[0_0_0_4px_rgba(16,185,129,0.12)]'
-                        : 'bg-[#0B1120] border-slate-700 text-slate-500'
+                        ? 'bg-[var(--brand-accent-soft)] border-[var(--brand-color)] text-[var(--app-text-primary)] scale-110 shadow-[0_0_0_4px_rgba(16,185,129,0.12)]'
+                        : 'bg-[#0B1120] border-slate-700 text-slate-400'
                   }`}
                 >
                   {isCompleted ? (
@@ -159,18 +183,18 @@ const BookingProgressStepper: React.FC<{ currentStep: number }> = ({ currentStep
                   ) : (
                     <span>{stepNumber}</span>
                   )}
-                </div>
+                </span>
                 <span className={`hidden sm:block text-[9px] font-semibold tracking-wide uppercase transition-colors duration-300 ${
-                  isActive ? 'text-emerald-300' : isCompleted ? 'text-slate-400' : 'text-slate-600'
+                  isActive ? 'text-[var(--brand-accent-text)]' : isCompleted ? 'text-slate-300' : 'text-slate-500'
                 }`}>
                   {label}
                 </span>
-              </div>
+              </button>
 
               {!isLast && (
-                <div className="flex-1 h-[2px] bg-slate-800 mx-1 sm:mx-1.5 rounded-full overflow-hidden -mt-4 sm:-mt-4">
+                <div className="flex-1 h-[2px] min-w-2 bg-slate-800 mx-1 sm:mx-1.5 rounded-full overflow-hidden -mt-4 sm:-mt-4">
                   <div
-                    className="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 booking-progress-fill rounded-full"
+                    className="h-full bg-[var(--brand-color)] booking-progress-fill rounded-full"
                     style={{ width: stepNumber < currentStep ? '100%' : '0%' }}
                   />
                 </div>
@@ -199,27 +223,35 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
   appThemeMode = 'dark',
   onThemeModeChange,
 }) => {
+  const term = getBusinessTerminology(org);
+  const bookingStepLabels = useMemo(
+    () => ['Serviço', term.professionalSingular, 'Data', 'Horário', 'Confirmar'],
+    [term.professionalSingular],
+  );
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [serviceQuery, setServiceQuery] = useState('');
   const [serviceCategory, setServiceCategory] = useState('');
   const [stepDirection, setStepDirection] = useState<'forward' | 'backward'>('forward');
   const goToStep = (next: 1 | 2 | 3 | 4 | 5) => {
-    if (!isClientIdentified && next > 1) {
-      setIdentifyError('Por favor, informe seu WhatsApp acima para se conectar e agendar.');
-      const input = document.getElementById('client-phone-input');
-      if (input) {
-        input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        input.focus();
-      }
-      return;
-    }
     setStepDirection(next >= step ? 'forward' : 'backward');
     setStep(next);
-    // Mantém a próxima etapa imediatamente visível, sem exigir rolagem manual.
+    const panelClassByStep: Record<number, string> = {
+      1: 'booking-panel-services',
+      2: 'booking-panel-barber',
+      3: 'booking-panel-date',
+      4: 'booking-panel-time',
+      5: 'booking-panel-confirm',
+    };
+    const targetPanelClass = panelClassByStep[next];
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        const panel = bookingRootRef.current?.querySelector<HTMLElement>('[data-booking-panel]');
-        panel?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        const panel = bookingRootRef.current?.querySelector<HTMLElement>(`[data-booking-panel].${targetPanelClass}`);
+        if (!panel) return;
+        const stepper = bookingRootRef.current?.querySelector<HTMLElement>('.booking-progress-stepper');
+        const stepperHeight = stepper ? Math.ceil(stepper.getBoundingClientRect().height) : 56;
+        const offset = 8 + stepperHeight + 16;
+        panel.style.scrollMarginTop = `${offset}px`;
+        panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
   };
@@ -249,13 +281,16 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
     return new Date(now.getFullYear(), now.getMonth(), 1, 12, 0, 0, 0);
   });
   const [publicMode, setPublicMode] = useState<'services' | 'products'>('services');
+  const [showClientSchedule, setShowClientSchedule] = useState(false);
   const [productCart, setProductCart] = useState<Record<string, number>>({});
   const [productCustomerName, setProductCustomerName] = useState(() => savedProfile.name);
   const [productCustomerPhone, setProductCustomerPhone] = useState(() => savedProfile.phone ? formatPhoneBR(savedProfile.phone) : '');
   const [productOrderError, setProductOrderError] = useState('');
   const [productOrderSuccess, setProductOrderSuccess] = useState(false);
+  const [lastProductWhatsAppUrl, setLastProductWhatsAppUrl] = useState('');
   const [showWaitlistModal, setShowWaitlistModal] = useState(false);
   const [isSubmittingProductOrder, setIsSubmittingProductOrder] = useState(false);
+  const [clientLoyalty, setClientLoyalty] = useState<{ loyalty_stamps?: number; loyalty_rewards?: number }>({});
   const [bookingTurnstileToken, setBookingTurnstileToken] = useState('');
   const [productTurnstileToken, setProductTurnstileToken] = useState('');
   const bookingRootRef = useRef<HTMLDivElement | null>(null);
@@ -272,9 +307,9 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
     if (token) setProductOrderError((current) => current.includes('verificação de segurança') ? '' : current);
   }, []);
 
-  // Busca automática do nome do cliente na nuvem se apenas o telefone estiver salvo
+  // Busca automática do nome e pontos de fidelidade do cliente na nuvem se apenas o telefone estiver salvo
   useEffect(() => {
-    if (isClientIdentified && clientPhone && !clientName) {
+    if (isClientIdentified && clientPhone) {
       const clean = clientPhone.replace(/\D/g, '');
       if (clean.length >= 10) {
         fetch('/api/public/client-identify', {
@@ -287,10 +322,21 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
         })
           .then((res) => res.json())
           .then((data: any) => {
-            if (data?.success && data.client_name) {
-              setClientName(data.client_name);
-              setProductCustomerName(data.client_name);
-              saveClientProfile(data.client_name, clean);
+            if (data?.success) {
+              const resolvedName = data.client_name || clientName;
+              if (data.client_name && !clientName) {
+                setClientName(data.client_name);
+                setProductCustomerName(data.client_name);
+              }
+              if (resolvedName) saveClientProfile(resolvedName, clean);
+              const stamps = data.loyalty_stamps ?? data.client?.loyalty_stamps;
+              const rewards = data.loyalty_rewards ?? data.client?.loyalty_rewards;
+              if (stamps !== undefined || rewards !== undefined) {
+                setClientLoyalty({
+                  loyalty_stamps: Number(stamps || 0),
+                  loyalty_rewards: Number(rewards || 0),
+                });
+              }
             }
           })
           .catch(() => {});
@@ -302,7 +348,8 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
     if (e) e.preventDefault();
     setIdentifyError('');
     setIdentifySuccessMsg('');
-    const clean = phoneInput.replace(/\D/g, '');
+    const sourcePhone = phoneInput || clientPhone;
+    const clean = sourcePhone.replace(/\D/g, '');
     if (clean.length < 10) {
       setIdentifyError('Informe seu WhatsApp com DDD completo (mínimo 10 dígitos).');
       return;
@@ -316,25 +363,37 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
         body: JSON.stringify({
           tenant_id: org.slug || org.id,
           phone: clean,
-          name: nameInput.trim() || undefined,
+          name: (nameInput || clientName).trim() || undefined,
         }),
       });
 
       if (res.ok) {
         const data = await res.json() as any;
         if (data.success) {
-          const foundName = (data.client_name || nameInput).trim();
+          const stamps = data.loyalty_stamps ?? data.client?.loyalty_stamps;
+          const rewards = data.loyalty_rewards ?? data.client?.loyalty_rewards;
+          if (stamps !== undefined || rewards !== undefined) {
+            setClientLoyalty({
+              loyalty_stamps: Number(stamps || 0),
+              loyalty_rewards: Number(rewards || 0),
+            });
+          }
+          const foundName = (data.client_name || nameInput || clientName).trim();
           if (foundName) {
             setClientName(foundName);
             setClientPhone(formatPhoneBR(clean));
+            setPhoneInput(formatPhoneBR(clean));
+            setNameInput(foundName);
             setProductCustomerName(foundName);
             setProductCustomerPhone(formatPhoneBR(clean));
             saveClientProfile(foundName, clean);
             setIsClientIdentified(true);
+            setShowManualEditClient(false);
             setAskNameForNewClient(false);
-            setIdentifySuccessMsg(`Bem-vindo de volta, ${foundName}!`);
+            setIdentifySuccessMsg(`Dados encontrados! Bem-vindo(a) de volta, ${foundName}.`);
           } else {
             setAskNameForNewClient(true);
+            setIdentifySuccessMsg('Primeiro acesso! Informe seu nome abaixo para concluir.');
           }
         } else {
           setAskNameForNewClient(true);
@@ -343,7 +402,7 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
         setAskNameForNewClient(true);
       }
     } catch {
-      setAskNameForNewClient(true);
+      setIdentifyError('Não foi possível consultar agora, mas você pode preencher seu nome manualmente abaixo.');
     } finally {
       setIsIdentifyingClient(false);
     }
@@ -352,8 +411,8 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
   const handleFinishRegistration = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     setIdentifyError('');
-    const clean = phoneInput.replace(/\D/g, '');
-    const cleanName = nameInput.trim();
+    const clean = (phoneInput || clientPhone).replace(/\D/g, '');
+    const cleanName = (nameInput || clientName).trim();
     if (!cleanName) {
       setIdentifyError('Por favor, informe seu nome completo.');
       return;
@@ -382,6 +441,7 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
       setProductCustomerPhone(formatPhoneBR(clean));
       saveClientProfile(cleanName, clean);
       setIsClientIdentified(true);
+      setShowManualEditClient(false);
       setAskNameForNewClient(false);
       setIdentifySuccessMsg(`Cadastro salvo! Bem-vindo(a), ${cleanName}!`);
     }
@@ -393,18 +453,17 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
     setClientPhone('');
     setPhoneInput('');
     setNameInput('');
+    setClientLoyalty({});
     setIsClientIdentified(false);
     setAskNameForNewClient(false);
     setIdentifyError('');
     setIdentifySuccessMsg('');
-    setShowManualEditClient(false);
-    setSelectedTime('');
-    setStep(1);
+    setShowManualEditClient(true);
   };
 
   const socialLinks = useMemo(() => {
     const raw = (org.social_links || {}) as Record<string, string | undefined>;
-    const links: Array<{ key: string; label: string; url: string; icon: React.ComponentType<{ className?: string }> }> = [];
+    const links: Array<{ key: string; label: string; url: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number | string }> }> = [];
 
     const rawInsta = raw.instagram || (org as any).instagram;
     const instaUrl = rawInsta ? (rawInsta.startsWith('http') ? rawInsta : `https://instagram.com/${rawInsta.replace(/^@/, '')}`) : undefined;
@@ -585,6 +644,14 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
   }).filter(Boolean) as Array<{ product: Product; quantity: number }>, [productCart, publicProducts]);
 
   const productCartTotal = useMemo(() => productCartItems.reduce((sum, item) => sum + Number(item.product.price || 0) * item.quantity, 0), [productCartItems]);
+  const productCartCount = useMemo(() => productCartItems.reduce((sum, item) => sum + item.quantity, 0), [productCartItems]);
+  const maxReachableStep = useMemo(() => {
+    if (selectedServices.length === 0) return 1;
+    if (!selectedBarber) return 2;
+    if (!selectedDate) return 3;
+    if (!selectedTime) return 4;
+    return 5;
+  }, [selectedServices.length, selectedBarber, selectedDate, selectedTime]);
 
   const changeProductCart = (product: Product, delta: number) => {
     setProductCart((current) => {
@@ -651,33 +718,22 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
     }
     if (result.products) onProductsChanged?.(result.products);
     saveClientProfile(productCustomerName, productCustomerPhone);
+    setClientName((current) => current || productCustomerName.trim());
+    setClientPhone((current) => current || formatPhoneBR(productPhoneDigits));
     setIsClientIdentified(true);
+    setLastProductWhatsAppUrl(waUrl);
     setProductOrderSuccess(true);
     setProductCart({});
-    try { window.open(waUrl, '_blank'); } catch {}
+    if (result.checkout_url) {
+      window.location.assign(result.checkout_url);
+      return;
+    }
   };
 
   // Barbeiros ativos
   const activeBarbers = useMemo(() => {
     return barbers.filter(b => b.active !== false);
   }, [barbers]);
-
-  const calendarDateStatuses = useMemo(() => {
-    const statuses = new Map<string, ReturnType<typeof getPublicBookingDateStatus>>();
-    calendarDays.forEach((cell) => {
-      if (!cell || cell.disabledByRange) return;
-      statuses.set(cell.dateStr, getPublicBookingDateStatus({
-        org,
-        services: activeServices,
-        barbers: activeBarbers,
-        appointments,
-        dateStr: cell.dateStr,
-        now: statusClock,
-        recurringSchedules,
-      }));
-    });
-    return statuses;
-  }, [calendarDays, org, activeServices, activeBarbers, appointments, statusClock, recurringSchedules]);
 
   // Totais calculados dos serviços selecionados
   const totalPrice = useMemo(() => {
@@ -688,8 +744,28 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
     return selectedServices.reduce((sum, s) => sum + (s.duration_minutes || 30), 0);
   }, [selectedServices]);
 
+  const calendarDateStatuses = useMemo(() => {
+    const statuses = new Map<string, ReturnType<typeof getPublicBookingDateStatus>>();
+    const targetBarbers = selectedBarber ? [selectedBarber] : activeBarbers;
+    calendarDays.forEach((cell) => {
+      if (!cell || cell.disabledByRange) return;
+      statuses.set(cell.dateStr, getPublicBookingDateStatus({
+        org,
+        services: activeServices,
+        barbers: targetBarbers,
+        appointments,
+        dateStr: cell.dateStr,
+        now: statusClock,
+        recurringSchedules,
+        durationMinutes: totalDuration > 0 ? totalDuration : undefined,
+      }));
+    });
+    return statuses;
+  }, [calendarDays, org, activeServices, activeBarbers, selectedBarber, appointments, statusClock, recurringSchedules, totalDuration]);
+
   // Alternar seleção de serviço (suporte a múltiplos serviços)
   const toggleService = (service: Service) => {
+    setSelectedTime('');
     setSelectedServices(prev => {
       const isSelected = prev.some(s => s.id === service.id);
       if (isSelected) {
@@ -740,17 +816,28 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
     e.preventDefault();
     setBookingError('');
 
-    if (!isClientIdentified) {
-      setBookingError('Você precisa estar conectado com seu WhatsApp para confirmar o agendamento.');
+    if (selectedServices.length === 0) {
+      setBookingError('Escolha pelo menos um serviço para continuar.');
       goToStep(1);
       return;
     }
-
-    if (selectedServices.length === 0 || !selectedBarber || !selectedTime || !clientName.trim() || !clientPhone.trim()) {
+    if (!selectedBarber) {
+      setBookingError('Escolha o profissional que vai realizar seu atendimento.');
+      goToStep(2);
+      return;
+    }
+    if (!selectedTime) {
+      setBookingError('Escolha um horário disponível antes de confirmar.');
+      goToStep(4);
       return;
     }
 
+    const trimmedClientName = clientName.trim();
     const bookingPhoneDigits = clientPhone.replace(/\D/g, '');
+    if (!trimmedClientName) {
+      setBookingError('Informe seu nome completo para concluir o agendamento.');
+      return;
+    }
     if (bookingPhoneDigits.length < 10) {
       setBookingError('Informe seu número de WhatsApp completo com DDD (ex: 84 99999-0000).');
       return;
@@ -770,10 +857,10 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
         setBookingError(`⚠️ ${closureLabel(exceptionalClosure)}. Escolha outro horário ou outra data.`);
       } else {
         setBookingError(org.break_enabled
-          ? `⚠️ Esse horário entra no período de descanso da barbearia (${org.break_start || '12:00'} às ${org.break_end || '14:00'}). Escolha outro horário.`
-          : '⚠️ Esse horário está fora do expediente da barbearia.');
+          ? `⚠️ Esse horário entra no período de descanso ${term.prepositionDaDo} (${org.break_start || '12:00'} às ${org.break_end || '14:00'}). Escolha outro horário.`
+          : `⚠️ Esse horário está fora do expediente ${term.prepositionDaDo}.`);
       }
-      goToStep(3);
+      goToStep(4);
       setSelectedTime('');
       return;
     }
@@ -792,7 +879,7 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
 
     if (isOccupied) {
       setBookingError(`⚠️ O horário das ${selectedTime} já foi reservado ou colide com outro agendamento. Por favor, escolha outro horário livre.`);
-      goToStep(3);
+      goToStep(4);
       setSelectedTime('');
       return;
     }
@@ -801,7 +888,7 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
 
     const newApp: Omit<Appointment, 'id'> = {
       org_id: org.id,
-      client_name: clientName.trim(),
+      client_name: trimmedClientName,
       client_phone: clientPhone.trim(),
       service_id: selectedServices[0]?.id || '',
       service_name: joinedNames,
@@ -847,7 +934,7 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
           }
         }
         setBookingError(cloudResult.error || 'Este horário acabou de ser reservado por outro cliente. Por favor, escolha outro horário disponível.');
-        goToStep(3);
+        goToStep(4);
       } else {
         setBookingError(cloudResult.error || 'Não foi possível confirmar o agendamento. Tente novamente.');
       }
@@ -863,15 +950,13 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
     const confirmedApp = (created && created.id) ? created : savedAppointment;
     setLastCreatedAppointment(confirmedApp);
     setConfirmed(true);
-    saveClientProfile(clientName, clientPhone);
+    saveClientProfile(trimmedClientName, clientPhone);
+    setPhoneInput(formatPhoneBR(bookingPhoneDigits));
+    setNameInput(trimmedClientName);
+    setProductCustomerName(trimmedClientName);
+    setProductCustomerPhone(formatPhoneBR(bookingPhoneDigits));
     setIsClientIdentified(true);
-
-    const waUrl = generateWhatsAppUrl(confirmedApp);
-    try {
-      window.open(waUrl, '_blank');
-    } catch {
-      // Se o navegador bloquear o popup, a tela de confirmação mantém o acesso ao WhatsApp.
-    }
+    setShowManualEditClient(false);
   };
 
   const bookingStructuredData = useMemo(() => ({
@@ -907,8 +992,8 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
 
   return (
     <div ref={bookingRootRef} className={`booking-view w-full ${isStandalone ? 'booking-standalone min-h-screen min-h-[100dvh] bg-[#070B14] py-4 sm:py-8 lg:py-12 px-2 sm:px-4 lg:px-8 flex items-start justify-center' : 'max-w-xl mx-auto py-2 sm:py-4 animate-fadeIn'}`}>
-      <PageSeo title={`${org.name} | Agendamento online`} description={`Veja serviços, profissionais e horários disponíveis e agende seu atendimento online na ${org.name}.`} path={`/agendar/${org.slug}`} structuredData={bookingStructuredData} noIndex={!isStandalone} />
-      <div className={`booking-public-content w-full ${publicMode === 'products' ? 'max-w-7xl' : 'max-w-2xl'}`}>
+      <PageSeo title={`${org.name} | Agendamento online`} description={`Veja serviços, ${term.professionalPluralLower} e horários disponíveis e agende seu atendimento online ${term.prepositionNaNo} ${org.name}.`} path={`/agendar/${org.slug}`} structuredData={bookingStructuredData} noIndex={!isStandalone} />
+      <div className={`booking-public-content w-full ${publicMode === 'products' ? 'max-w-7xl' : 'max-w-6xl'}`}>
         {/* BOTÃO DE RETORNO AO PAINEL (APENAS PARA O ADMINISTRADOR) */}
         {!isStandalone && onBackToAdmin && (
           <div className="flex justify-between items-center mb-3">
@@ -924,32 +1009,18 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
         )}
 
         <div data-booking-shell className="booking-card-shell bg-[#121B2E] border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
-          {/* VITRINE DO ESTABELECIMENTO */}
-          <div className="booking-showcase-header border-b border-slate-800 bg-slate-950/30">
-            <div className="relative h-28 sm:h-36 lg:h-44 overflow-hidden bg-gradient-to-br from-cyan-500/25 via-slate-950 to-blue-600/25">
-              {org.cover_image_url ? (
-                <img
-                  src={org.cover_image_url}
-                  alt={`Capa ${org.name}`}
-                  loading="lazy"
-                  decoding="async"
-                  className="absolute inset-0 w-full h-full object-cover booking-cover-image"
-                />
-              ) : (
-                <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(45,212,191,0.22),transparent_42%),radial-gradient(circle_at_bottom_right,rgba(59,130,246,0.22),transparent_38%)]" />
-              )}
-              <div className="booking-cover-shade absolute inset-0" />
-              <span className="booking-cover-badge absolute top-3 right-3 rounded-full border border-white/15 bg-black/45 backdrop-blur-md px-3 py-1 text-[10px] font-bold text-white">Agendamento online</span>
-            </div>
-
-            <div className="px-5 sm:px-7 lg:px-10 pb-5 sm:pb-6 lg:pb-8 -mt-8 lg:-mt-12 relative z-10">
-              <div className="flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-4">
-                <div className={`organization-avatar w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-full bg-white border-4 border-[#121B2E] flex items-center justify-center shadow-2xl shadow-black/30 shrink-0 ${org.logo_image_url ? 'p-0' : 'p-2'}`}>
+          <header className="booking-mobile-header support-surface-block">
+            {/* VITRINE DO ESTABELECIMENTO */}
+          <div className="booking-showcase-header booking-reference-showcase border-b border-[rgb(255_255_255/0.12)] bg-[var(--app-support-surface)]">
+            <div className="relative px-5 sm:px-7 lg:px-10 py-5 sm:py-6 bg-transparent">
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 pt-7 sm:gap-x-4 sm:pt-0">
+                <div className={`organization-avatar w-16 h-16 sm:w-20 sm:h-20 lg:w-24 lg:h-24 rounded-full bg-white border-4 border-[rgb(255_255_255/0.2)] flex items-center justify-center shadow-2xl shadow-black/30 shrink-0 ${org.logo_image_url ? 'p-0' : 'p-2'}`}>
                   {org.logo_image_url ? (
                     <img
                       src={org.logo_image_url}
                       alt={`Logo ${org.name}`}
-                      loading="lazy"
+                      loading="eager"
+                      fetchPriority="high"
                       decoding="async"
                       className="w-full h-full rounded-full object-cover object-center"
                     />
@@ -957,173 +1028,54 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                     <BrandLogo variant="mark" className="w-full h-full" />
                   )}
                 </div>
-                <div className="flex-1 min-w-0 pb-1">
-                  <h1 className="booking-cover-title font-display text-xl sm:text-3xl font-normal text-white tracking-tight">{org.name}</h1>
-                  <p className="text-[11px] sm:text-xs lg:text-sm text-cyan-300 font-semibold mt-1">Agende seus serviços ou compre produtos físicos na mesma página.</p>
-                </div>
+                <h1 className="booking-cover-title min-w-0 font-display text-xl sm:text-3xl font-normal text-[#ffffff] tracking-tight">{org.name}</h1>
+                <p className="col-span-2 text-center text-[11px] sm:text-xs lg:text-sm text-[var(--app-support-muted)] font-semibold">Agende seus serviços ou compre produtos físicos na mesma página.</p>
               </div>
             </div>
-          </div>
-
-          <PublicShowcase org={org} hideSocial />
-
-          {/* IDENTIFICAÇÃO / ENTRADA AUTOMÁTICA OU CADASTRO DO CLIENTE */}
-          {publicMode === 'services' && !confirmed && (
-            <div className="mx-4 sm:mx-6 mt-4">
-              {isClientIdentified ? (
-                /* CLIENTE IDENTIFICADO / ENTRADA AUTOMÁTICA */
-                <div className="booking-client-card p-3.5 sm:p-4 rounded-2xl border flex items-center justify-between gap-3 shadow-md">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="booking-client-icon w-10 h-10 rounded-xl border flex items-center justify-center shrink-0">
-                      <UserCheck className="w-5 h-5" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="booking-client-name text-xs sm:text-sm font-bold truncate">
-                          {clientName ? `Olá, ${clientName}!` : 'Cliente identificado!'}
-                        </span>
-                        <span className="booking-client-tag text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full border">
-                          Entrada Automática
-                        </span>
-                      </div>
-                      <p className="booking-client-phone text-[11px] font-mono mt-0.5">
-                        WhatsApp: <strong>{formatPhoneBR(clientPhone)}</strong>
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleSwitchClient}
-                    className="booking-client-switch-btn text-[11px] font-semibold px-3 py-1.5 rounded-xl border transition-all shrink-0 active:scale-95 flex items-center gap-1.5 cursor-pointer"
-                    title="Entrar com outro telefone"
-                  >
-                    <LogOut className="w-3 h-3 text-slate-400" />
-                    Trocar
-                  </button>
-                </div>
-              ) : (
-                /* ENTRADA OU CADASTRO RÁPIDO PELO TELEFONE */
-                <div id="booking-client-identify-card" className="booking-client-identify-card p-4 sm:p-5 rounded-2xl border relative overflow-hidden shadow-md">
-                  <div className="flex items-start gap-3">
-                    <div className="booking-client-icon w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 mt-0.5">
-                      <Smartphone className="w-5 h-5" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="booking-client-title text-xs sm:text-sm font-black">
-                          Entrar ou Cadastrar pelo WhatsApp
-                        </h3>
-                        <span className="booking-client-tag text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full border">
-                          Obrigatório para agendar
-                        </span>
-                      </div>
-                      <p className="booking-client-subtitle text-[11px] mt-0.5">
-                        Informe seu WhatsApp para se conectar e liberar o agendamento de horários.
-                      </p>
-
-                      <form onSubmit={askNameForNewClient ? handleFinishRegistration : handlePhoneIdentify} className="mt-3 space-y-2.5">
-                        <div className="flex flex-col sm:flex-row gap-2">
-                          <div className="flex-1 relative">
-                            <input
-                              id="client-phone-input"
-                              type="tel"
-                              value={phoneInput}
-                              onChange={(e) => {
-                                setPhoneInput(formatPhoneBR(e.target.value));
-                                if (identifyError) setIdentifyError('');
-                              }}
-                              placeholder="(84) 99999-0000"
-                              maxLength={15}
-                              className="booking-client-input w-full rounded-xl border px-3.5 py-2.5 text-xs focus:outline-none font-mono"
-                            />
-                          </div>
-
-                          {!askNameForNewClient && (
-                            <button
-                              type="submit"
-                              disabled={isIdentifyingClient || phoneInput.replace(/\D/g, '').length < 10}
-                              className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20 shrink-0 cursor-pointer active:scale-95"
-                            >
-                              {isIdentifyingClient ? (
-                                <>
-                                  <Clock className="w-3.5 h-3.5 animate-spin" />
-                                  <span>Buscando...</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Check className="w-3.5 h-3.5 stroke-[3]" />
-                                  <span>Entrar / Buscar</span>
-                                </>
-                              )}
-                            </button>
-                          )}
-                        </div>
-
-                        {askNameForNewClient && (
-                          <div className="space-y-2 pt-1 animate-fadeIn">
-                            <p className="booking-client-prompt text-[11px] font-semibold flex items-center gap-1.5">
-                              <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                              Primeiro acesso deste número! Como devemos chamar você?
-                            </p>
-                            <div className="flex flex-col sm:flex-row gap-2">
-                              <input
-                                type="text"
-                                value={nameInput}
-                                onChange={(e) => {
-                                  setNameInput(e.target.value);
-                                  if (identifyError) setIdentifyError('');
-                                }}
-                                placeholder="Seu nome completo"
-                                autoFocus
-                                required
-                                className="booking-client-input flex-1 rounded-xl border px-3.5 py-2.5 text-xs focus:outline-none"
-                              />
-                              <button
-                                type="button"
-                                onClick={handleFinishRegistration}
-                                disabled={!nameInput.trim() || isIdentifyingClient}
-                                className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs transition-all disabled:opacity-40 flex items-center justify-center gap-1.5 shadow-md shadow-emerald-500/20 shrink-0 cursor-pointer active:scale-95"
-                              >
-                                {isIdentifyingClient ? 'Salvando...' : 'Salvar e Entrar'}
-                              </button>
-                            </div>
-                          </div>
-                        )}
-
-                        {identifyError && (
-                          <p className="text-[11px] text-rose-400 font-medium flex items-center gap-1.5">
-                            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                            {identifyError}
-                          </p>
-                        )}
-                        {identifySuccessMsg && (
-                          <p className="text-[11px] text-emerald-400 font-medium flex items-center gap-1.5">
-                            <CheckCircle className="w-3.5 h-3.5 shrink-0" />
-                            {identifySuccessMsg}
-                          </p>
-                        )}
-                      </form>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
-          )}
 
-          {publicMode === 'services' && !confirmed && (
-            <RecurringClientScheduleWidget
-              org={org}
-              services={services}
-              barbers={barbers}
-              appointments={appointments}
-              recurringSchedules={recurringSchedules}
-              onRefreshData={onRefreshAppointments}
-              clientPhone={clientPhone}
-              clientName={clientName}
-            />
-          )}
+            <PublicShowcase org={org} hideSocial />
 
-          {publicMode === 'services' && currentClosure && (
+            <div className="booking-public-nav mx-4 sm:mx-6 mt-3 grid grid-cols-3 gap-1 rounded-[16px] p-1.5" role="tablist" aria-label="Opções da página pública">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={publicMode === 'services' && !showClientSchedule}
+                onClick={() => { setPublicMode('services'); setShowClientSchedule(false); setProductOrderError(''); }}
+                className={`min-w-0 min-h-[42px] rounded-[10px] px-1.5 py-2 text-[10px] sm:text-xs font-black flex items-center justify-center gap-1 sm:gap-2 text-center leading-tight transition-colors ${publicMode === 'services' && !showClientSchedule ? 'booking-nav-selected' : 'booking-nav-unselected'}`}
+              >
+                <Calendar className="w-3.5 h-3.5 shrink-0 sm:w-4 sm:h-4" strokeWidth={2.25} />
+                <span>Agendar</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={showClientSchedule}
+                onClick={() => { setPublicMode('services'); setShowClientSchedule(true); setProductOrderError(''); }}
+                className={`min-w-0 min-h-[42px] rounded-[10px] px-1.5 py-2 text-[10px] sm:text-xs font-black flex items-center justify-center gap-1 sm:gap-2 text-center leading-tight transition-colors ${showClientSchedule ? 'booking-nav-selected' : 'booking-nav-unselected'}`}
+              >
+                <Clock className="w-3.5 h-3.5 shrink-0 sm:w-4 sm:h-4" strokeWidth={2.25} />
+                <span>Meus horários</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={publicMode === 'products'}
+                onClick={() => { setPublicMode('products'); setShowClientSchedule(false); setBookingError(''); }}
+                className={`min-w-0 min-h-[42px] rounded-[10px] px-1.5 py-2 text-[10px] sm:text-xs font-black flex items-center justify-center gap-1 sm:gap-2 text-center leading-tight transition-colors ${publicMode === 'products' ? 'booking-nav-selected' : 'booking-nav-unselected'}`}
+              >
+                <ShoppingBag className="w-3.5 h-3.5 shrink-0 sm:w-4 sm:h-4" strokeWidth={2.25} />
+                <span>Produtos</span>
+                {productCartCount > 0 && (
+                  <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black tabular-nums">
+                    {productCartCount}
+                  </span>
+                )}
+              </button>
+            </div>
+          </header>
+
+          {publicMode === 'services' && !showClientSchedule && currentClosure && (
             <div className={`mx-4 sm:mx-6 mt-4 rounded-2xl border p-4 flex items-start gap-3 ${currentClosure.all_day ? 'border-rose-400/30 bg-rose-400/10' : 'border-amber-400/30 bg-amber-400/10'}`}>
               <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${currentClosure.all_day ? 'bg-rose-400/15' : 'bg-amber-400/15'}`}>
                 <Lock className={`w-4 h-4 ${currentClosure.all_day ? 'text-rose-300' : 'text-amber-300'}`} />
@@ -1142,14 +1094,9 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
             </div>
           )}
 
-          <div className="mx-4 sm:mx-6 mt-4 grid grid-cols-2 gap-2 rounded-2xl border border-slate-800 bg-slate-950/45 p-1.5">
-            <button type="button" onClick={() => { setPublicMode('services'); setProductOrderError(''); }} className={`rounded-xl px-3 py-2.5 text-xs font-black flex items-center justify-center gap-2 ${publicMode === 'services' ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'}`}><Calendar className="w-4 h-4" />Agendar serviços</button>
-            <button type="button" onClick={() => { setPublicMode('products'); setBookingError(''); }} className={`rounded-xl px-3 py-2.5 text-xs font-black flex items-center justify-center gap-2 ${publicMode === 'products' ? 'bg-cyan-400 text-slate-950' : 'text-slate-400 hover:text-white'}`}><ShoppingBag className="w-4 h-4" />Comprar produtos</button>
-          </div>
-
           {/* MENSAGEM DE ERRO/ALERTA DE HORÁRIO OCUPADO */}
-          {publicMode === 'services' && bookingError && (
-            <div className="mx-4 sm:mx-6 mt-4 p-3.5 bg-rose-950/40 border border-rose-800/60 rounded-2xl text-rose-300 text-xs flex items-center gap-2">
+          {publicMode === 'services' && !showClientSchedule && bookingError && (
+            <div role="alert" className="mx-4 sm:mx-6 mt-4 p-3.5 bg-rose-950/40 border border-rose-800/60 rounded-2xl text-rose-300 text-xs flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
               <span>{bookingError}</span>
             </div>
@@ -1159,13 +1106,24 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
             <div role="alert" className="mx-4 sm:mx-6 mt-4 p-3.5 bg-rose-950/40 border border-rose-800/60 rounded-2xl text-rose-300 text-xs flex items-center gap-2"><AlertCircle className="w-4 h-4 shrink-0" />{productOrderError}</div>
           )}
 
-          {/* SERVIÇOS E PRODUTOS FICAM EM FLUXOS SEPARADOS */}
+          {/* SERVIÇOS, MEUS HORÁRIOS E PRODUTOS FICAM EM FLUXOS SEPARADOS */}
           {publicMode === 'products' ? (
             productOrderSuccess ? (
               <div data-booking-panel className="p-6 sm:p-8 text-center space-y-5">
                 <div className="w-16 h-16 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 mx-auto flex items-center justify-center"><PackageCheck className="w-8 h-8" /></div>
-                <div><h2 className="text-xl font-black text-white">Pedido recebido!</h2><p className="text-xs text-slate-400 mt-1">A barbearia recebeu seu pedido. Os itens foram reservados no estoque.</p></div>
-                <button type="button" onClick={() => { setProductOrderSuccess(false); setProductCustomerName(''); setProductCustomerPhone(''); }} className="w-full rounded-xl bg-slate-800 px-4 py-3 text-xs font-black text-white">Fazer outro pedido</button>
+                <div><h2 className="text-xl font-black text-white">Pedido recebido!</h2><p className="text-xs text-slate-400 mt-1">{term.definiteArticleCap} recebeu seu pedido e os itens foram reservados no estoque.</p></div>
+                {lastProductWhatsAppUrl && (
+                  <a
+                    href={lastProductWhatsAppUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-3.5 bg-[#25D366] hover:bg-[#20bd5a] text-slate-950 font-black rounded-[14px] transition-all flex items-center justify-center gap-2 text-sm shadow-lg shadow-emerald-500/20"
+                  >
+                    <MessageSquare className="w-4 h-4 fill-slate-950" />
+                    Enviar resumo no WhatsApp
+                  </a>
+                )}
+                <button type="button" onClick={() => setProductOrderSuccess(false)} className="w-full min-h-[44px] rounded-[14px] bg-slate-800 hover:bg-slate-700 px-4 py-3 text-xs font-black text-white transition-colors">Fazer outro pedido</button>
               </div>
             ) : (
               <div data-booking-panel className="p-4 sm:p-6 grid xl:grid-cols-[1fr_300px] gap-5">
@@ -1174,18 +1132,37 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                   {publicProducts.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-slate-700 p-8 text-center"><ShoppingBag className="w-8 h-8 text-slate-700 mx-auto" /><p className="text-sm font-bold text-white mt-3">Nenhum produto disponível agora</p><p className="text-[11px] text-slate-500 mt-1">A vitrine será atualizada quando o estabelecimento cadastrar produtos com estoque.</p></div>
                   ) : (
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-3">{publicProducts.map((product) => { const qty = productCart[product.id] || 0; return (
-                      <div key={product.id} className="min-w-0 rounded-2xl border border-slate-800 bg-[#0B1120] p-2.5 sm:p-3.5">
-                        <div className="aspect-square sm:aspect-[4/3] rounded-xl overflow-hidden bg-slate-900 border border-slate-800 flex items-center justify-center">{product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy" decoding="async" className="w-full h-full object-cover" /> : <ImageIcon className="w-8 h-8 text-slate-700" />}</div>
-                        <p className="text-[9px] uppercase tracking-widest text-cyan-300 mt-3">{product.category}</p><h4 className="font-black text-white mt-0.5">{product.name}</h4>{product.description && <p className="text-[10px] text-slate-500 mt-1 line-clamp-2">{product.description}</p>}
-                        <div className="mt-3 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2"><div className="min-w-0"><p className="text-sm sm:text-lg font-black text-emerald-300 font-mono">R$ {product.price.toFixed(2)}</p><p className={`text-[9px] font-bold ${Number(product.stock) <= 3 ? 'text-amber-300' : 'text-slate-500'}`}>{Number(product.stock) <= 3 ? 'Últimas unidades' : 'Em estoque'}</p></div><div role="group" aria-label={`Quantidade de ${product.name}`} className="flex items-center justify-between sm:justify-start rounded-xl border border-slate-800 bg-slate-900 p-1 w-full sm:w-auto"><button type="button" disabled={!qty} aria-label={`Remover uma unidade de ${product.name}`} onClick={() => changeProductCart(product, -1)} className="h-11 w-11 flex items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-white/5 disabled:opacity-30"><Minus className="w-4 h-4" /></button><span aria-live="polite" aria-atomic="true" className="w-7 text-center text-xs font-black text-white">{qty}</span><button type="button" disabled={qty >= Number(product.stock)} aria-label={`Adicionar uma unidade de ${product.name}`} onClick={() => changeProductCart(product, 1)} className="h-11 w-11 rounded-lg bg-cyan-400/10 flex items-center justify-center text-cyan-200 transition-colors hover:bg-cyan-400/20 disabled:opacity-30"><Plus className="w-4 h-4" /></button></div></div>
+                    <div className="products-catalog-grid">{publicProducts.map((product) => { const qty = productCart[product.id] || 0; return (
+                      <div key={product.id} className="min-w-0 rounded-[16px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] p-2.5 sm:p-3.5 flex flex-col justify-between gap-2.5">
+                        <div>
+                          <div style={{ isolation: 'isolate' }} className="product-image-card aspect-[4/3] rounded-[10px] overflow-hidden bg-slate-50 border border-[rgb(0_0_0_/_0.08)] flex items-center justify-center">{product.image_url ? <img src={product.image_url} alt={product.name} loading="lazy" decoding="async" className="product-image-multiply w-full h-full object-cover" /> : <ImageIcon className="w-8 h-8 text-slate-400" />}</div>
+                          <p className="text-[9px] uppercase tracking-widest text-[var(--app-text-muted)] mt-3 truncate">{product.category}</p><h4 className="font-black text-[var(--app-text-primary)] mt-0.5 truncate">{product.name}</h4>{product.description && <p className="text-[10px] text-[var(--app-text-muted)] mt-1 line-clamp-2">{product.description}</p>}
+                        </div>
+                        <div className="mt-2 flex flex-wrap items-center justify-between gap-2"><div className="min-w-0"><p className="text-sm sm:text-base font-black text-[var(--brand-accent-text)] font-mono">R$ {product.price.toFixed(2)}</p><p className={`text-[9px] font-bold ${Number(product.stock) <= 3 ? 'text-amber-500' : 'text-[var(--app-text-muted)]'}`}>{Number(product.stock) <= 3 ? 'Últimas unidades' : 'Em estoque'}</p></div><div role="group" aria-label={`Quantidade de ${product.name}`} className="flex items-center justify-between gap-1 rounded-[10px] border border-[var(--app-border-color)] bg-[var(--app-surface-dark)] p-1 w-full sm:w-auto"><button type="button" disabled={!qty} aria-label={`Remover uma unidade de ${product.name}`} onClick={() => changeProductCart(product, -1)} className="h-9 w-9 flex items-center justify-center rounded-[7px] text-[var(--app-text-muted)] transition-colors hover:bg-[var(--app-support-soft)] hover:text-[var(--app-text-primary)] disabled:opacity-30"><Minus className="w-3.5 h-3.5" /></button><span aria-live="polite" aria-atomic="true" className="w-6 text-center text-xs font-black text-[var(--app-text-primary)] tabular-nums">{qty}</span><button type="button" disabled={qty >= Number(product.stock)} aria-label={`Adicionar uma unidade de ${product.name}`} onClick={() => changeProductCart(product, 1)} className="h-9 w-9 rounded-[7px] bg-[var(--brand-accent-soft)] flex items-center justify-center text-[var(--brand-accent-text)] transition-colors hover:brightness-95 disabled:opacity-30"><Plus className="w-3.5 h-3.5" /></button></div></div>
                       </div>
                     ); })}</div>
                   )}
                 </div>
-                <form onSubmit={submitProductOrder} aria-labelledby="product-checkout-title" className="rounded-2xl border border-slate-800 bg-slate-950/45 p-4 h-fit space-y-3 xl:sticky xl:top-4">
-                  <div className="flex items-center justify-between"><h3 id="product-checkout-title" className="text-sm font-black text-white flex items-center gap-2"><ShoppingCart className="w-4 h-4 text-cyan-300" />Seu carrinho</h3><span aria-live="polite" aria-atomic="true" className="text-[10px] text-slate-500">{productCartItems.reduce((s, item) => s + item.quantity, 0)} itens</span></div>
-                  {productCartItems.length === 0 ? <p className="rounded-xl border border-dashed border-slate-700 p-4 text-center text-[10px] text-slate-500">Adicione um produto para começar.</p> : <div className="space-y-2 max-h-48 overflow-y-auto">{productCartItems.map(({ product, quantity }) => <div key={product.id} className="rounded-xl border border-slate-800 bg-[#0B1120] px-3 py-2 text-[10px] flex justify-between gap-2"><span className="text-white">{quantity}× {product.name}</span><strong className="text-emerald-300 font-mono">R$ {(product.price * quantity).toFixed(2)}</strong></div>)}</div>}
+
+                {productCartItems.length > 0 && (
+                  <div className="xl:hidden sticky bottom-3 z-20 rounded-[16px] border border-[rgb(255_255_255_/_0.14)] bg-[#0B1120]/95 backdrop-blur-md px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-xl">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-bold text-slate-300">{productCartCount} {productCartCount === 1 ? 'item' : 'itens'} no carrinho</p>
+                      <p className="text-sm font-black text-emerald-300 font-mono">R$ {productCartTotal.toFixed(2)}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => document.getElementById('product-checkout-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                      className="min-h-[40px] px-4 rounded-[10px] bg-[var(--brand-color)] text-[var(--brand-contrast-color)] text-xs font-black shrink-0"
+                    >
+                      Finalizar pedido
+                    </button>
+                  </div>
+                )}
+
+                <form id="product-checkout-form" onSubmit={submitProductOrder} aria-labelledby="product-checkout-title" className="rounded-[20px] border border-[rgb(255_255_255_/_0.12)] bg-slate-950/45 p-4 h-fit space-y-3 xl:sticky xl:top-4">
+                  <div className="flex items-center justify-between"><h3 id="product-checkout-title" className="text-sm font-black text-white flex items-center gap-2"><ShoppingCart className="w-4 h-4 text-cyan-300" />Seu carrinho</h3><span aria-live="polite" aria-atomic="true" className="text-[10px] text-slate-400">{productCartCount} {productCartCount === 1 ? 'item' : 'itens'}</span></div>
+                  {productCartItems.length === 0 ? <p className="rounded-[12px] border border-dashed border-slate-700 p-4 text-center text-[10px] text-slate-500">Adicione um produto para começar.</p> : <div className="space-y-2 max-h-48 overflow-y-auto">{productCartItems.map(({ product, quantity }) => <div key={product.id} className="rounded-[12px] border border-slate-800 bg-[#0B1120] px-3 py-2 text-[11px] flex items-center justify-between gap-2"><span className="text-white truncate">{quantity}× {product.name}</span><strong className="text-emerald-300 font-mono shrink-0">R$ {(product.price * quantity).toFixed(2)}</strong></div>)}</div>}
                   <div className="border-t border-slate-800 pt-3 flex justify-between items-center"><span className="text-xs text-slate-400">Total</span><strong aria-live="polite" aria-atomic="true" className="text-xl text-emerald-300 font-black font-mono">R$ {productCartTotal.toFixed(2)}</strong></div>
                   <div>
                     <label htmlFor="product-customer-name" className="mb-1.5 block text-xs font-semibold text-slate-300">Seu nome</label>
@@ -1197,18 +1174,45 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                   </div>
                   {org.pix_key && <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-[10px] text-slate-300"><strong className="text-emerald-300 block">Pagamento via Pix disponível</strong>{org.pix_key}</div>}
                   <TurnstileWidget ref={productTurnstileRef} action="product_order" onTokenChange={handleProductTurnstileToken} />
-                  <button disabled={!productCartItems.length || isSubmittingProductOrder} type="submit" className="min-h-11 w-full rounded-xl bg-cyan-400 py-3 text-xs font-black text-slate-950 disabled:opacity-40">{isSubmittingProductOrder ? 'Enviando pedido...' : 'Enviar pedido à barbearia'}</button>
+                  <button disabled={!productCartItems.length || isSubmittingProductOrder} type="submit" className="min-h-11 w-full rounded-[12px] bg-[var(--brand-color)] py-3 text-xs font-black text-[var(--brand-contrast-color)] hover:brightness-105 disabled:opacity-40">{isSubmittingProductOrder ? 'Preparando pedido...' : org.infinitepay_handle ? 'Pagar com InfinitePay' : `Enviar pedido ${term.prepositionAAo}`}</button>
                   <p className="text-[9px] text-center text-slate-500">O pedido entra no painel como pendente e os itens ficam reservados no estoque.</p>
                 </form>
               </div>
             )
+          ) : showClientSchedule ? (
+            <RecurringClientScheduleWidget
+              org={org}
+              services={services}
+              barbers={barbers}
+              appointments={appointments}
+              recurringSchedules={recurringSchedules}
+              onRefreshData={onRefreshAppointments}
+              clientPhone={clientPhone}
+              clientName={clientName}
+              onClearProfile={handleSwitchClient}
+              onGoToBooking={() => { setShowClientSchedule(false); setPublicMode('services'); }}
+              onClientIdentified={({ name, phone }) => {
+                if (name) {
+                  setClientName(name);
+                  setNameInput(name);
+                  setProductCustomerName(name);
+                }
+                if (phone) {
+                  setClientPhone(phone);
+                  setPhoneInput(phone);
+                  setProductCustomerPhone(phone);
+                }
+                if (name || phone) saveClientProfile(name, phone);
+                setIsClientIdentified(Boolean(phone.replace(/\D/g, '').length >= 10));
+              }}
+            />
           ) : activeServices.length === 0 || activeBarbers.length === 0 ? (
             <div data-booking-panel className="p-8 sm:p-10 text-center space-y-4">
               <div className="w-12 h-12 bg-amber-500/10 text-amber-400 rounded-xl flex items-center justify-center mx-auto">
                 <Clock className="w-6 h-6" />
               </div>
               <div>
-                <h2 className="text-base font-bold text-white">Barbearia em Configuração</h2>
+                <h2 className="text-base font-bold text-white">{term.businessLabel} em Configuração</h2>
                 <p className="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
                   Este estabelecimento ainda está configurando os serviços e a equipe. Tente novamente em alguns minutos.
                 </p>
@@ -1256,7 +1260,7 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
               <div className="animate-riseIn" style={{ animationDelay: '0.1s' }}>
                 <h2 className="text-xl sm:text-2xl font-bold text-white">Agendamento Confirmado!</h2>
                 <p className="text-xs text-slate-300 mt-1">
-                  Seu horário foi salvo e sincronizado no sistema da barbearia.
+                  Seu horário foi salvo e sincronizado no sistema {term.prepositionDaDo}.
                 </p>
               </div>
 
@@ -1268,7 +1272,7 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                 </div>
 
                 <div className="flex justify-between">
-                  <span className="text-slate-400">Barbeiro:</span>
+                  <span className="text-slate-400">{term.professionalSingular}:</span>
                   <span className="text-white font-bold">{lastCreatedAppointment.barber_name}</span>
                 </div>
 
@@ -1315,11 +1319,11 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                   className="w-full py-3.5 sm:py-4 bg-[#25D366] hover:bg-[#20bd5a] text-slate-950 font-black rounded-2xl transition-all flex items-center justify-center gap-2.5 shadow-lg shadow-emerald-500/20 text-sm active:scale-98"
                 >
                   <MessageSquare className="w-5 h-5 fill-slate-950" />
-                  Enviar no WhatsApp da Barbearia
+                  Enviar no WhatsApp {term.prepositionDaDo}
                 </a>
 
                 <p className="text-[10px] sm:text-[11px] text-slate-400">
-                  Clique no botão para abrir o WhatsApp e avisar a barbearia sobre sua chegada.
+                  Clique no botão para abrir o WhatsApp e avisar {term.definiteArticle} sobre sua chegada.
                 </p>
 
                 {/* CARTÃO FIDELIDADE DO CLIENTE */}
@@ -1329,6 +1333,8 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                       client={{
                         name: lastCreatedAppointment.client_name,
                         phone: lastCreatedAppointment.client_phone,
+                        loyalty_stamps: clientLoyalty.loyalty_stamps ?? 0,
+                        loyalty_rewards_available: clientLoyalty.loyalty_rewards ?? 0,
                       }}
                       org={org}
                       compact
@@ -1364,8 +1370,10 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => {
                     setConfirmed(false);
+                    setBookingButtonStatus('idle');
                     goToStep(1);
                     const now = new Date();
                     setSelectedDate(getLocalDateStr(now, org.timezone));
@@ -1377,6 +1385,7 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                     setClientName(currentProfile.name);
                     setClientPhone(currentProfile.phone ? formatPhoneBR(currentProfile.phone) : '');
                     setIsClientIdentified(Boolean(currentProfile.phone && currentProfile.phone.replace(/\D/g, '').length >= 10));
+                    setShowManualEditClient(false);
                     setBookingError('');
                   }}
                   className="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-semibold text-xs transition-colors"
@@ -1386,55 +1395,317 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
               </div>
             </div>
           ) : (
-            /* PASSO A PASSO (1 a 5) */
-            <div className="p-4 sm:p-6 space-y-5 sm:space-y-6 booking-anim">
-              <BookingProgressStepper currentStep={step} />
-              {(selectedBarber || selectedDate || selectedTime) && (
-                <div className="flex flex-wrap gap-1.5 text-[10px]" aria-label="Resumo da seleção">
-                  {selectedBarber && <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 font-semibold text-emerald-300">{selectedBarber.full_name}</span>}
-                  {step > 2 && <span className="rounded-full border border-slate-700 bg-slate-900/70 px-2.5 py-1 font-semibold text-slate-300">{new Date(`${selectedDate}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>}
-                  {selectedTime && <span className="rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2.5 py-1 font-semibold text-cyan-300">{selectedTime}</span>}
+            /* PASSO A PASSO (1 a 5: Serviço -> Barbeiro -> Data -> Horário -> Confirmar) */
+            <div className="p-4 sm:p-6 space-y-5 sm:space-y-6 booking-anim booking-step-stack">
+              <BookingProgressStepper
+                currentStep={step}
+                maxReachableStep={maxReachableStep}
+                onSelectStep={goToStep}
+                stepLabels={bookingStepLabels}
+              />
+
+              <div className="booking-step-welcome" aria-live="polite">
+                <p className="booking-step-count">ETAPA {step} DE 5</p>
+                <p className="booking-step-prompt">{BOOKING_STEP_HINTS[step - 1]}</p>
+              </div>
+
+              {(selectedServices.length > 0 || selectedBarber || step > 3 || selectedTime) && (
+                <div className="flex flex-wrap gap-1.5 text-[10px]" aria-label="Resumo clicável da seleção">
+                  {selectedServices.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => goToStep(1)}
+                      className="rounded-full border border-[rgb(255_255_255_/_0.14)] bg-slate-900/70 hover:border-[var(--brand-color)] px-2.5 py-1 font-semibold text-slate-200 transition-colors"
+                    >
+                      {selectedServices.length === 1 ? selectedServices[0].name : `${selectedServices.length} serviços`} ({totalDuration}m)
+                    </button>
+                  )}
+                  {selectedBarber && (
+                    <button
+                      type="button"
+                      onClick={() => goToStep(2)}
+                      className="rounded-full border border-emerald-500/25 bg-emerald-500/10 hover:border-emerald-400 px-2.5 py-1 font-semibold text-emerald-300 transition-colors"
+                    >
+                      {selectedBarber.full_name}
+                    </button>
+                  )}
+                  {step > 3 && (
+                    <button
+                      type="button"
+                      onClick={() => goToStep(3)}
+                      className="rounded-full border border-slate-700 bg-slate-900/70 hover:border-slate-500 px-2.5 py-1 font-semibold text-slate-300 transition-colors"
+                    >
+                      {new Date(`${selectedDate}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}
+                    </button>
+                  )}
+                  {selectedTime && (
+                    <button
+                      type="button"
+                      onClick={() => goToStep(4)}
+                      className="rounded-full border border-cyan-500/25 bg-cyan-500/10 hover:border-cyan-400 px-2.5 py-1 font-semibold text-cyan-300 transition-colors"
+                    >
+                      {selectedTime}
+                    </button>
+                  )}
                 </div>
               )}
 
-              {/* ETAPA 2: DATA */}
-              {step === 2 && (
-                <div key="step-1" data-booking-panel className="space-y-3.5 sm:space-y-4">
-                  <div className="flex justify-between items-center">
-                    <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 text-sm flex items-center justify-center font-bold">2</span>
-                      Escolha a Data
-                    </h2>
+              {/* ETAPA 1: SERVIÇOS (MÚLTIPLA ESCOLHA) */}
+              {step >= 1 && (
+                <div key="step-1" data-booking-panel className="booking-panel-services space-y-3.5 sm:space-y-4">
+                  <div className="flex justify-between items-center gap-2">
+                    <div>
+                      <h2 className="booking-section-title flex items-center gap-3">
+                        <span className="booking-section-number">1</span>
+                        SERVIÇOS
+                      </h2>
+                      <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">
+                        Escolha um ou mais serviços para calcularmos o tempo e a disponibilidade exata.
+                      </p>
+                    </div>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-800 bg-[#0A1324]/70 p-2.5 sm:p-3 relative overflow-hidden">
-                    {!isClientIdentified && (
-                      <div className="booking-locked-overlay absolute inset-0 z-20 flex flex-col items-center justify-center p-4 sm:p-6 text-center animate-fadeIn">
-                        <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-400 flex items-center justify-center mb-2.5 shadow-lg shadow-emerald-500/15">
-                          <Lock className="w-5 h-5 sm:w-6 sm:h-6" />
-                        </div>
-                        <h3 className="text-xs sm:text-sm font-bold">
-                          Conecte-se para agendar seu horário
-                        </h3>
-                        <p className="text-[11px] sm:text-xs max-w-xs mt-1 mb-3.5 leading-relaxed">
-                          Para escolher a data e o horário do seu atendimento, entre com seu WhatsApp no formulário acima.
-                        </p>
+                  <div>
+                    <label className="block text-xs text-slate-300 mb-1" htmlFor="public-service-search">Buscar serviço</label>
+                    <div className="relative">
+                      <input
+                        id="public-service-search"
+                        type="search"
+                        value={serviceQuery}
+                        onChange={event => setServiceQuery(event.target.value)}
+                        placeholder={term.isSalon ? 'Ex.: corte, escova, maquiagem…' : 'Ex.: corte, barba, Pai & Filho…'}
+                        className="w-full rounded-[12px] border border-slate-700 bg-slate-950 p-3 pr-10 text-sm text-white"
+                      />
+                      {serviceQuery && (
                         <button
                           type="button"
-                          onClick={() => {
-                            const input = document.getElementById('client-phone-input');
-                            if (input) {
-                              input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                              input.focus();
+                          aria-label="Limpar busca de serviço"
+                          onClick={() => setServiceQuery('')}
+                          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {serviceCategories.length > 0 && (
+                    <div className="flex gap-2 overflow-x-auto pb-1 mask-scroll-x" role="radiogroup" aria-label="Categorias de serviços">
+                      {['', ...serviceCategories].map(category => (
+                        <button
+                          key={category}
+                          type="button"
+                          role="radio"
+                          aria-checked={effectiveServiceCategory === category}
+                          onClick={() => setServiceCategory(category)}
+                          className={`shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold transition-colors ${
+                            effectiveServiceCategory === category
+                              ? 'bg-[var(--brand-color)] text-[var(--brand-contrast-color)] border-[var(--brand-color)]'
+                              : 'border-[var(--app-border-color)] text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
+                          }`}
+                        >
+                          {category || 'Todos'}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <p className="text-xs text-slate-400" role="status">{visibleServices.length} serviço(s) encontrado(s). A busca não remove serviços já selecionados.</p>
+                  {!visibleServices.length && (
+                    <button type="button" onClick={() => { setServiceQuery(''); setServiceCategory(''); }} className="text-sm text-[var(--brand-accent-text)] font-semibold">
+                      Nenhum resultado. Limpar filtros
+                    </button>
+                  )}
+
+                  <div className="space-y-2 max-h-96 overflow-y-auto pr-1 booking-scroll" role="group" aria-label="Escolher um ou mais serviços">
+                    {visibleServices.map((service, index) => {
+                      const isSelected = selectedServices.some(s => s.id === service.id);
+
+                      return (
+                        <div
+                          key={service.id}
+                          role="checkbox"
+                          tabIndex={0}
+                          aria-checked={isSelected}
+                          onKeyDown={event => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault(); toggleService(service);
                             }
                           }}
-                          className="px-4 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-md shadow-emerald-500/20 active:scale-95 flex items-center gap-1.5 cursor-pointer"
+                          onClick={() => toggleService(service)}
+                          style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
+                          className={`stagger-item booking-card gap-2 p-3.5 rounded-[14px] border cursor-pointer flex justify-between items-center group active:scale-98 ${
+                            isSelected
+                              ? 'bg-[var(--brand-accent-soft)] border-[var(--brand-color)] shadow-sm'
+                              : 'bg-[var(--app-surface-color)] border-[var(--app-border-color)] hover:border-[var(--brand-color)]'
+                          }`}
                         >
-                          <Smartphone className="w-3.5 h-3.5" />
-                          <span>Informar WhatsApp para Liberar</span>
-                        </button>
+                          <div className="flex min-w-0 items-center gap-2.5">
+                            <div aria-hidden="true" className={`shrink-0 w-5 h-5 rounded-[6px] flex items-center justify-center border transition-all ${
+                              isSelected
+                                ? 'bg-[var(--brand-color)] border-[var(--brand-color)] text-[var(--brand-contrast-color)] booking-check-pop'
+                                : 'border-[var(--app-border-strong)] bg-transparent text-transparent'
+                            }`}>
+                              <Check className="w-3.5 h-3.5" strokeWidth={3} />
+                            </div>
+
+                            <div>
+                              <h4 className={`font-bold text-xs sm:text-sm transition-colors ${
+                                isSelected ? 'text-[var(--app-text-primary)]' : 'text-white'
+                              }`}>
+                                {service.name}
+                              </h4>
+                              <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
+                                <Clock className="w-3 h-3 text-slate-500" /> {service.duration_minutes} min • {service.category}
+                              </p>
+                              {(service.badge || service.description) && (
+                                <p className="mt-1 text-[10px] leading-relaxed text-slate-500">
+                                  {service.badge ? <span className="mr-1 font-bold text-[var(--brand-accent-text)]">{service.badge}:</span> : null}
+                                  {service.description}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <span className={`shrink-0 whitespace-nowrap text-xs sm:text-sm font-bold font-mono px-2.5 py-1 rounded-[10px] border transition-all ${
+                            isSelected
+                              ? 'bg-[var(--brand-color)] text-[var(--brand-contrast-color)] border-[var(--brand-color)]'
+                              : 'bg-[var(--app-support-soft)] text-[var(--app-text-primary)] border-[var(--app-border-color)]'
+                          }`}>
+                            R$ {service.price.toFixed(2)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* BARRA DE RESUMO E AVANÇO PARA BARBEIRO */}
+                  {selectedServices.length > 0 ? (
+                    <div className="bg-[#0B1120] p-3.5 rounded-[16px] border border-emerald-500/30 space-y-2.5 pt-3">
+                      <div className="flex justify-between items-center text-xs">
+                        <div>
+                          <span className="font-bold text-white text-xs">{selectedServices.length} serviço(s) selecionado(s)</span>
+                          <p className="text-[10px] text-slate-400">Duração total: {totalDuration} min</p>
+                        </div>
+                        <div className="text-right">
+                          <span className="text-slate-400 text-[9px] uppercase tracking-wider block">Subtotal</span>
+                          <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">R$ {totalPrice.toFixed(2)}</span>
+                        </div>
                       </div>
-                    )}
+
+                      <button
+                        type="button"
+                        onClick={() => goToStep(2)}
+                        className="w-full min-h-12 py-3 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] font-black rounded-[12px] text-sm transition-all flex items-center justify-center gap-1.5 shadow-lg active:scale-98"
+                      >
+                        Escolher {term.professionalSingularLower}
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="text-center text-xs text-amber-400/90 py-2">
+                      Selecione um ou mais serviços acima para escolher {term.isSalon ? 'o profissional' : 'o barbeiro'}.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* ETAPA 2: PROFISSIONAL */}
+              {step >= 2 && (
+                <div key="step-2" data-booking-panel className="booking-panel-barber space-y-3.5 sm:space-y-4">
+                  <div className="flex justify-between items-center gap-2">
+                    <h2 className="booking-section-title flex items-center gap-3">
+                      <span className="booking-section-number">2</span>
+                      {term.professionalSingular.toUpperCase()}
+                    </h2>
+                    <button type="button" onClick={() => goToStep(1)} className="text-sm text-emerald-400 hover:underline shrink-0">
+                      Alterar serviço
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5" role="radiogroup" aria-label={`Escolher ${term.professionalSingularLower}`}>
+                    {activeBarbers.map((barber, index) => {
+                      const isSelected = selectedBarber?.id === barber.id;
+                      return (
+                        <div
+                          key={barber.id}
+                          role="radio"
+                          tabIndex={0}
+                          aria-checked={isSelected}
+                          onKeyDown={event => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              if (selectedBarber?.id !== barber.id) setSelectedTime('');
+                              setSelectedBarber(barber);
+                              goToStep(3);
+                            }
+                          }}
+                          onClick={() => {
+                            if (selectedBarber?.id !== barber.id) setSelectedTime('');
+                            setSelectedBarber(barber);
+                            goToStep(3);
+                          }}
+                          style={{ animationDelay: `${index * 50}ms` }}
+                          className={`stagger-item booking-card p-3.5 rounded-[14px] border cursor-pointer flex items-center justify-between gap-3 group ${
+                            isSelected
+                              ? 'bg-[var(--brand-accent-soft)] border-[var(--brand-color)]'
+                              : 'bg-[var(--app-surface-color)] border-[var(--app-border-color)] hover:border-[var(--brand-color)]'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="transition-transform duration-200 group-hover:scale-105 shrink-0">
+                              <BarberAvatar
+                                name={barber.full_name}
+                                avatarUrl={barber.avatar_url}
+                                size="md"
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <h4 className="font-bold text-white transition-colors text-xs sm:text-sm truncate">{barber.full_name}</h4>
+                              <p className="text-[11px] text-slate-400">{barber.role}</p>
+                              {barber.bio && <p className="mt-1.5 text-xs text-slate-300 break-words">{barber.bio}</p>}
+                              {!!barber.specialties?.length && (
+                                <div className="mt-2 flex flex-wrap gap-1">
+                                  {barber.specialties.map(specialty => (
+                                    <span key={specialty} className="rounded-full bg-[var(--app-support-soft)] border border-[var(--app-border-color)] px-2 py-0.5 text-[10px] font-medium text-[var(--app-text-primary)]">
+                                      {specialty}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <span
+                            aria-hidden="true"
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                              isSelected
+                                ? 'border-[var(--brand-color)] bg-[var(--brand-color)]'
+                                : 'border-[var(--app-border-strong)] bg-transparent'
+                            }`}
+                          >
+                            {isSelected && <span className="h-2 w-2 rounded-full bg-[var(--brand-contrast-color)]" />}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* ETAPA 3: DATA */}
+              {step >= 3 && (
+                <div key="step-3" data-booking-panel className="booking-panel-date space-y-3.5 sm:space-y-4">
+                  <div className="flex justify-between items-center gap-2">
+                    <h2 className="booking-section-title flex items-center gap-3">
+                      <span className="booking-section-number">3</span>
+                      DATA
+                    </h2>
+                    <button type="button" onClick={() => goToStep(2)} className="text-sm text-emerald-400 hover:underline shrink-0">
+                      Alterar {term.professionalSingularLower}
+                    </button>
+                  </div>
+
+                  <div className="booking-calendar rounded-[20px] border border-slate-800 bg-[#0A1324]/70 p-2.5 sm:p-3 relative overflow-hidden">
                     <div className="flex items-center justify-between gap-3 mb-2.5">
                       <button
                         type="button"
@@ -1466,7 +1737,7 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                       ))}
                     </div>
 
-                    <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
+                    <div className="grid grid-cols-7 gap-1 sm:gap-1.5" role="radiogroup" aria-label="Escolher data do atendimento">
                       {calendarDays.map((cell, index) => {
                         if (!cell) return <div key={`empty-${index}`} className="min-h-[52px] sm:min-h-[62px]" aria-hidden="true" />;
 
@@ -1478,11 +1749,13 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                         const closuresForDay = getBusinessClosuresForDate(org, cell.dateStr);
                         const hasSpecialClosure = !fullDayClosed && closuresForDay.length > 0;
                         const closedNow = isToday && Boolean(currentClosure) && !currentClosure?.all_day;
-                        const disabled = cell.disabledByRange || fullDayClosed || hasNoAvailability;
-                        const statusLabel = fullDayClosed
+                        const disabled = cell.disabledByRange || fullDayClosed;
+                        const statusLabel = cell.disabledByRange
+                          ? (cell.dateStr < bookingWindow.todayKey ? 'DIA PASSADO' : 'FORA DO PERÍODO')
+                          : fullDayClosed
                           ? (isToday ? 'NÃO ATENDE HOJE' : 'NÃO ATENDE')
                           : hasNoAvailability
-                            ? 'SEM HORÁRIO LIVRE'
+                            ? 'LOTADO · FILA'
                           : closedNow
                             ? 'FECHADO AGORA'
                             : hasSpecialClosure
@@ -1493,39 +1766,32 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                           <button
                             key={cell.dateStr}
                             type="button"
+                            role="radio"
                             aria-label={`${new Date(cell.dateStr + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}${statusLabel ? `, ${statusLabel}` : ''}`}
-                            aria-pressed={isSelected}
+                            aria-checked={isSelected}
                             disabled={disabled}
                             onClick={() => {
                               if (disabled) return;
-                              if (!isClientIdentified) {
-                                setIdentifyError('Por favor, informe seu WhatsApp acima para se conectar e agendar.');
-                                const input = document.getElementById('client-phone-input');
-                                if (input) {
-                                  input.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                  input.focus();
-                                }
-                                return;
-                              }
+                              if (selectedDate !== cell.dateStr) setSelectedTime('');
                               setSelectedDate(cell.dateStr);
                               setBookingError('');
-                              goToStep(3);
+                              goToStep(4);
                             }}
                             style={{ animationDelay: `${Math.min(index, 20) * 12}ms` }}
-                            className={`stagger-item relative min-h-[52px] sm:min-h-[62px] rounded-xl border px-1 py-1.5 sm:py-2 text-center transition-all duration-200 flex flex-col items-center justify-center ${
+                            className={`booking-calendar-day stagger-item relative min-h-[52px] sm:min-h-[62px] rounded-xl border px-1 py-1.5 sm:py-2 text-center transition-all duration-200 flex flex-col items-center justify-center ${
                               cell.disabledByRange
-                                ? 'bg-slate-950/20 text-slate-700 border-slate-900/50 cursor-not-allowed'
+                                ? 'booking-calendar-day--past bg-slate-950/20 text-slate-700 border-slate-900/50 cursor-not-allowed'
                                 : fullDayClosed
-                                  ? 'bg-slate-900/45 text-slate-500 border-slate-700/60 cursor-not-allowed'
+                                  ? 'booking-calendar-day--closed bg-slate-900/45 text-slate-500 border-slate-700/60 cursor-not-allowed'
                                   : hasNoAvailability
-                                    ? 'booking-date-unavailable text-slate-400 border-rose-400/35 cursor-not-allowed'
+                                    ? 'booking-calendar-day--full booking-date-unavailable text-rose-700 border-rose-400/50 bg-rose-50 hover:border-rose-500 hover:bg-rose-100 cursor-pointer'
                                   : isSelected
-                                    ? 'bg-emerald-500 text-slate-950 border-emerald-400 shadow-md shadow-emerald-500/20 font-bold scale-105 active:scale-95'
+                                    ? 'booking-calendar-day--selected bg-emerald-500 text-slate-950 border-emerald-400 shadow-md shadow-emerald-500/20 font-bold scale-105 active:scale-95'
                                     : closedNow
                                       ? 'bg-amber-950/25 text-slate-200 border-amber-400/40 hover:border-amber-300/60 hover:-translate-y-0.5 active:scale-95'
                                       : hasSpecialClosure
                                         ? 'bg-amber-950/15 text-slate-300 border-amber-500/25 hover:border-amber-400/50 hover:-translate-y-0.5 active:scale-95'
-                                        : 'bg-[#0B1120] text-slate-300 border-slate-800 hover:border-emerald-500/50 hover:-translate-y-0.5 active:scale-95'
+                                : 'booking-calendar-day--available bg-[#0B1120] text-slate-300 border-slate-800 hover:border-emerald-500/50 hover:-translate-y-0.5 active:scale-95'
                             }`}
                           >
                             {isToday && !cell.disabledByRange && (
@@ -1551,188 +1817,30 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
 
                     <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-slate-800/70 pt-3 text-[9px] sm:text-[10px] font-semibold text-slate-400" aria-label="Legenda do calendário">
                       <span className="flex items-center gap-1.5"><span className="booking-date-unavailable h-3.5 w-5 rounded border border-rose-400/35" aria-hidden="true" />Sem horário livre</span>
-                      <span className="flex items-center gap-1.5"><span className="h-3.5 w-5 rounded border border-slate-700/60 bg-slate-900/45" aria-hidden="true" />Barbearia não atende</span>
+                      <span className="flex items-center gap-1.5"><span className="h-3.5 w-5 rounded border border-slate-700/60 bg-slate-900/45" aria-hidden="true" />{term.businessLabel} não atende</span>
+                      <span className="flex items-center gap-1.5"><span className="booking-calendar-legend-past h-3.5 w-5 rounded border border-slate-300 bg-slate-100" aria-hidden="true" />Dia passado</span>
                     </div>
+                    <p className="mt-2 text-center text-[10px] font-semibold text-rose-500">Dias marcados como “Lotado · fila” permitem entrar na fila de espera.</p>
                   </div>
                 </div>
               )}
 
-              {/* ETAPA 4: SERVIÇOS (MÚLTIPLA ESCOLHA) */}
-              {step === 4 && (
-                <div key="step-2" data-booking-panel className="space-y-3.5 sm:space-y-4">
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                        <span className="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 text-sm flex items-center justify-center font-bold">4</span>
-                        Selecione os Serviços
-                      </h2>
-                      <p className="text-[10px] sm:text-[11px] text-slate-400 mt-0.5">
-                        Pode marcar mais de um serviço para o mesmo pedido.
-                      </p>
-                    </div>
-                    <button onClick={() => goToStep(3)} className="text-sm text-emerald-400 hover:underline shrink-0">
-                      Alterar horário
-                    </button>
-                  </div>
-
-                  <label className="block text-xs text-slate-300" htmlFor="public-service-search">Buscar serviço</label>
-                  <input id="public-service-search" type="search" value={serviceQuery} onChange={event => setServiceQuery(event.target.value)} placeholder="Ex.: corte, barba, Pai & Filho…" className="w-full rounded-xl border border-slate-700 bg-slate-950 p-3 text-sm text-white" />
-                  <div className="flex flex-wrap gap-2" aria-label="Categorias de serviços">
-                    {['', ...serviceCategories].map(category => <button key={category} type="button" aria-pressed={effectiveServiceCategory === category} onClick={() => setServiceCategory(category)} className={`rounded-full border px-3 py-2 text-xs ${effectiveServiceCategory === category ? 'bg-emerald-400 text-slate-950 border-emerald-400' : 'border-slate-700 text-slate-300'}`}>{category || 'Todos'}</button>)}
-                  </div>
-                  <p className="text-xs text-slate-400" role="status">{visibleServices.length} serviço(s) encontrado(s). A busca não remove serviços já selecionados.</p>
-                  {!visibleServices.length && <button type="button" onClick={() => { setServiceQuery(''); setServiceCategory(''); }} className="text-sm text-emerald-400">Nenhum resultado. Limpar filtros</button>}
-                  <div className="space-y-2 max-h-96 overflow-y-auto pr-1 booking-scroll">
-                    {visibleServices.map((service, index) => {
-                      const isSelected = selectedServices.some(s => s.id === service.id);
-
-                      return (
-                        <div
-                          key={service.id}
-                          role="button"
-                          tabIndex={0}
-                          aria-pressed={isSelected}
-                          onKeyDown={event => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault(); toggleService(service);
-                            }
-                          }}
-                          onClick={() => toggleService(service)}
-                          style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
-                          className={`stagger-item booking-card gap-2 p-3.5 rounded-2xl border cursor-pointer flex justify-between items-center group active:scale-98 ${
-                            isSelected
-                              ? 'bg-emerald-950/30 border-emerald-500/70 shadow-sm'
-                              : 'bg-[#0B1120] border-slate-800 hover:border-emerald-500/40'
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            <div aria-hidden="true" className={`shrink-0 w-5 h-5 rounded-lg flex items-center justify-center border transition-all ${
-                              isSelected 
-                                ? 'bg-emerald-500 border-emerald-400 text-slate-950 booking-check-pop' 
-                                : 'border-slate-700 bg-slate-900 text-transparent'
-                            }`}>
-                              <Check className="w-3.5 h-3.5 stroke-[3]" />
-                            </div>
-
-                            <div>
-                              <h4 className={`font-bold text-xs sm:text-sm transition-colors ${
-                                isSelected ? 'text-emerald-300' : 'text-white'
-                              }`}>
-                                {service.name}
-                              </h4>
-                              <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1">
-                                <Clock className="w-3 h-3 text-slate-500" /> {service.duration_minutes} min • {service.category}
-                              </p>
-                              {(service.badge || service.description) && <p className="mt-1 text-[10px] leading-relaxed text-slate-500">{service.badge ? <span className="mr-1 font-bold text-amber-200">{service.badge}:</span> : null}{service.description}</p>}
-                            </div>
-                          </div>
-
-                          <span className={`shrink-0 whitespace-nowrap text-xs sm:text-sm font-bold font-mono px-2.5 py-1 rounded-xl border transition-all ${
-                            isSelected
-                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-                              : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
-                          }`}>
-                            R$ {service.price.toFixed(2)}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* BARRA DE RESUMO E AVANÇO */}
-                  {selectedServices.length > 0 ? (
-                    <div className="bg-[#0B1120] p-3.5 rounded-2xl border border-emerald-500/30 space-y-2.5 pt-3">
-                      <div className="flex justify-between items-center text-xs">
-                        <div>
-                          <span className="font-bold text-white text-xs">{selectedServices.length} serviço(s)</span>
-                          <p className="text-[10px] text-slate-400">Tempo: {totalDuration} min</p>
-                        </div>
-                        <div className="text-right">
-                          <span className="text-slate-400 text-[9px] uppercase tracking-wider block">Total</span>
-                          <span className="text-sm sm:text-base font-black text-emerald-400 font-mono">R$ {totalPrice.toFixed(2)}</span>
-                        </div>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => goToStep(5)}
-                        className="w-full min-h-12 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/20 active:scale-98"
-                      >
-                        Revisar agendamento
-                        <ChevronRight className="w-4 h-4" />
-                      </button>
-                    </div>
-                  ) : (
-                    <p className="text-center text-xs text-amber-400/90 py-2">
-                      👆 Clique em um ou mais serviços acima para continuar.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {/* ETAPA 1: BARBEIRO */}
-              {step === 1 && (
-                <div key="step-3" data-booking-panel className="space-y-3.5 sm:space-y-4">
-                  <div className="flex justify-between items-center">
-                    <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 text-sm flex items-center justify-center font-bold">1</span>
-                      Escolha seu barbeiro
+              {/* ETAPA 4: HORÁRIO */}
+              {step >= 4 && (
+                <div key="step-4" data-booking-panel className="booking-panel-time space-y-3.5 sm:space-y-4">
+                  <div className="flex justify-between items-center gap-2">
+                    <h2 className="booking-section-title flex items-center gap-3">
+                      <span className="booking-section-number">4</span>
+                      HORÁRIO
                     </h2>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-2.5">
-                    {activeBarbers.map((barber, index) => (
-                      <div
-                        key={barber.id}
-                        role="button"
-                        tabIndex={0}
-                        onKeyDown={event => {
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault(); setSelectedBarber(barber); goToStep(2);
-                          }
-                        }}
-                        onClick={() => {
-                          setSelectedBarber(barber);
-                          goToStep(2);
-                        }}
-                        style={{ animationDelay: `${index * 50}ms` }}
-                        className="stagger-item booking-card p-3.5 rounded-2xl bg-[#0B1120] border border-slate-800 hover:border-emerald-500/50 cursor-pointer flex items-center gap-3 group"
-                      >
-                        <div className="transition-transform duration-200 group-hover:scale-105">
-                          <BarberAvatar
-                            name={barber.full_name}
-                            avatarUrl={barber.avatar_url}
-                            size="md"
-                          />
-                        </div>
-                        <div>
-                          <h4 className="font-bold text-white group-hover:text-emerald-400 transition-colors text-xs sm:text-sm">{barber.full_name}</h4>
-                          <p className="text-[11px] text-slate-400">{barber.role}</p>
-                          {barber.bio && <p className="mt-2 text-xs text-slate-300 break-words">{barber.bio}</p>}
-                          {!!barber.specialties?.length && <div className="mt-2 flex flex-wrap gap-1">{barber.specialties.map(specialty => <span key={specialty} className="rounded-full bg-emerald-400/10 px-2 py-1 text-[10px] text-emerald-300">{specialty}</span>)}</div>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* ETAPA 3: HORÁRIO */}
-              {step === 3 && (
-                <div key="step-4" data-booking-panel className="space-y-3.5 sm:space-y-4">
-                  <div className="flex justify-between items-center">
-                    <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 text-sm flex items-center justify-center font-bold">3</span>
-                      Escolha o horário
-                    </h2>
-                    <button onClick={() => goToStep(2)} className="text-sm text-emerald-400 hover:underline">
+                    <button type="button" onClick={() => goToStep(3)} className="text-sm text-emerald-400 hover:underline shrink-0">
                       Alterar data
                     </button>
                   </div>
 
-                  <div className="bg-[#0B1120] p-2.5 rounded-xl border border-slate-800 text-xs text-slate-300 flex items-center justify-between">
+                  <div className="bg-[#0B1120] p-2.5 rounded-[12px] border border-slate-800 text-xs text-slate-300 flex flex-wrap items-center justify-between gap-2">
                     <span>Profissional: <strong className="text-white">{selectedBarber?.full_name}</strong></span>
-                    <span className="text-emerald-400 font-medium">Escolha o serviço depois</span>
+                    <span className="text-emerald-400 font-semibold font-mono">{totalDuration} min de atendimento</span>
                   </div>
 
                   {selectedDateClosures.length > 0 && (
@@ -1770,19 +1878,19 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                       <Lock className="w-7 h-7 text-rose-300 mx-auto" />
                       <p className="text-sm font-black text-white mt-2">Estabelecimento fechado nesta data</p>
                       <p className="text-[11px] text-slate-400 mt-1">Escolha outra data para visualizar os horários disponíveis.</p>
-                      <button type="button" onClick={() => goToStep(2)} className="mt-3 min-h-11 px-4 py-2 rounded-xl bg-slate-800 text-sm font-bold text-white hover:bg-slate-700">Escolher outra data</button>
+                      <button type="button" onClick={() => goToStep(3)} className="mt-3 min-h-11 px-4 py-2 rounded-xl bg-slate-800 text-sm font-bold text-white hover:bg-slate-700">Escolher outra data</button>
                     </div>
                   ) : (
                     <>
                     {visibleTimeSlots.length === 0 ? (
                       <div className="rounded-2xl border border-slate-800 bg-[#0B1120]/60 p-6 text-center">
                         <Clock className="w-7 h-7 text-slate-500 mx-auto" />
-                        <p className="text-sm font-black text-white mt-2">Não há mais horários disponíveis hoje</p>
-                        <p className="text-[11px] text-slate-400 mt-1">Os horários que já passaram são ocultados automaticamente. Escolha outra data para continuar.</p>
-                        <button type="button" onClick={() => goToStep(2)} className="mt-3 min-h-11 px-4 py-2 rounded-xl bg-slate-800 text-sm font-bold text-white hover:bg-slate-700">Escolher outra data</button>
+                        <p className="text-sm font-black text-white mt-2">Não há mais horários disponíveis nesta data</p>
+                        <p className="text-[11px] text-slate-400 mt-1">Os horários que já passaram são ocultados automaticamente. Escolha outra data ou entre na fila de espera.</p>
+                        <button type="button" onClick={() => goToStep(3)} className="mt-3 min-h-11 px-4 py-2 rounded-xl bg-slate-800 text-sm font-bold text-white hover:bg-slate-700">Escolher outra data</button>
                       </div>
                     ) : (
-                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-60 overflow-y-auto pr-1 booking-scroll">
+                    <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-60 overflow-y-auto pr-1 booking-scroll" role="radiogroup" aria-label="Escolher horário">
                       {visibleTimeSlots.map((time, index) => {
                         const isOccupied = isTimeSlotOccupied(
                           time,
@@ -1797,28 +1905,33 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                         const isOutsideBusinessTime = !isBookableBusinessTime(time, totalDuration, org);
                         const isExceptionalClosure = overlapsBusinessClosure(time, totalDuration, selectedDate, org);
                         const isUnavailable = isOccupied || isOutsideBusinessTime || isExceptionalClosure;
+                        const isSelectedTime = !isUnavailable && selectedTime === time;
 
                         return (
                           <button
                             key={time}
                             type="button"
+                            role="radio"
+                            aria-checked={isSelectedTime}
                             disabled={isUnavailable}
                             onClick={() => {
                               setSelectedTime(time);
                               setBookingError('');
-                              goToStep(4);
+                              goToStep(5);
                             }}
                             style={{ animationDelay: `${Math.min(index, 16) * 20}ms` }}
-                            className={`stagger-item min-h-12 py-2.5 px-2 rounded-xl font-mono text-sm font-bold border transition-all duration-150 flex items-center justify-center gap-1 ${
+                            className={`stagger-item min-h-12 py-2.5 px-2 rounded-[12px] font-mono text-sm font-bold border transition-all duration-150 flex items-center justify-center gap-1 ${
                               isExceptionalClosure
-                                ? 'bg-amber-950/20 text-amber-700 border-amber-900/30 cursor-not-allowed line-through opacity-70 shadow-inner'
+                                ? 'bg-amber-950/20 text-amber-700 border-amber-900/30 cursor-not-allowed line-through opacity-70'
                                 : isUnavailable
-                                  ? 'bg-[#0B1120]/40 text-slate-600 border-slate-900/80 cursor-not-allowed line-through opacity-50 shadow-inner'
-                                  : 'bg-[#0B1120] text-emerald-400 border-slate-800 hover:border-emerald-500 hover:bg-emerald-500/10 hover:-translate-y-0.5 cursor-pointer active:scale-95'
+                                  ? 'bg-[var(--app-surface-dark)] text-[var(--app-text-muted)] border-[var(--app-border-color)] cursor-not-allowed line-through opacity-50'
+                                  : isSelectedTime
+                                    ? 'bg-[var(--brand-color)] text-[var(--brand-contrast-color)] border-[var(--brand-color)]'
+                                    : 'bg-[var(--app-surface-color)] text-[var(--app-text-primary)] border-[var(--app-border-color)] hover:border-[var(--brand-color)] hover:-translate-y-0.5 cursor-pointer active:scale-95'
                             }`}
                             title={isExceptionalClosure ? 'Estabelecimento fechado neste período' : isOutsideBusinessTime ? 'Fora do expediente ou período de descanso' : isOccupied ? 'Horário indisponível' : 'Horário livre'}
                           >
-                            {isUnavailable && <Lock className={`w-3 h-3 shrink-0 ${isExceptionalClosure ? 'text-amber-600' : 'text-slate-600'}`} />}
+                            {isUnavailable && <Lock className={`w-3 h-3 shrink-0 ${isExceptionalClosure ? 'text-amber-600' : 'text-slate-500'}`} />}
                             <span>{time}</span>
                           </button>
                         );
@@ -1858,15 +1971,15 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                 </div>
               )}
 
-              {/* ETAPA 5: DADOS DE CONTATO DO CLIENTE */}
-              {step === 5 && (
-                <form onSubmit={handleFinishBooking} key="step-5" data-booking-panel className="space-y-3.5 sm:space-y-4">
-                  <div className="flex justify-between items-center">
-                    <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
-                      <span className="w-5 h-5 rounded-full bg-emerald-500 text-slate-950 text-xs flex items-center justify-center font-bold">5</span>
-                      Seus Dados de Contato
+              {/* ETAPA 5: IDENTIFICAÇÃO E CONFIRMAÇÃO */}
+              {step >= 5 && (
+                <form onSubmit={handleFinishBooking} key="step-5" data-booking-panel className="booking-panel-confirm space-y-3.5 sm:space-y-4">
+                  <div className="flex justify-between items-center gap-2">
+                    <h2 className="booking-section-title flex items-center gap-3">
+                      <span className="booking-section-number">5</span>
+                      CONFIRMAR
                     </h2>
-                    <button type="button" onClick={() => goToStep(3)} className="text-sm text-emerald-400 hover:underline">
+                    <button type="button" onClick={() => goToStep(4)} className="text-sm text-emerald-400 hover:underline shrink-0">
                       Alterar horário
                     </button>
                   </div>
@@ -1879,19 +1992,28 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                           <Gift className="w-4 h-4" />
                         </div>
                         <span className="text-slate-300 text-[11px] sm:text-xs">
-                          Esta barbearia possui <strong className="text-amber-300 font-bold">Cartão Fidelidade</strong>: complete {org.loyalty_target_stamps || 10} cortes e ganhe <strong className="text-white">{org.loyalty_reward_description || '1 Corte Grátis'}</strong>!
+                          {term.definiteArticleCap} possui <strong className="text-amber-300 font-bold">Cartão Fidelidade</strong>: complete {org.loyalty_target_stamps || 10} {term.isSalon ? 'atendimentos' : 'cortes'} e ganhe <strong className="text-white">{org.loyalty_reward_description || term.loyaltyExample}</strong>!
                         </span>
                       </div>
                     </div>
                   )}
 
                   {/* Resumo dos Serviços Escolhidos */}
-                  <div className="bg-[#0B1120] p-3.5 rounded-2xl border border-slate-800 text-xs space-y-2 text-slate-300">
-                    <p><span className="text-slate-500">Profissional:</span> <strong className="text-white">{selectedBarber?.full_name}</strong></p>
-                    <p><span className="text-slate-500">Data e Horário:</span> <strong className="text-emerald-400 font-mono">{selectedTime}</strong> no dia {new Date(selectedDate + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</p>
+                  <div className="bg-[#0B1120] p-3.5 rounded-[16px] border border-slate-800 text-xs space-y-2 text-slate-300">
+                    <div className="flex items-center justify-between gap-2">
+                      <p><span className="text-slate-500">Profissional:</span> <strong className="text-white">{selectedBarber?.full_name}</strong></p>
+                      <button type="button" onClick={() => goToStep(2)} className="text-[11px] font-semibold text-emerald-400 hover:underline">Alterar</button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <p><span className="text-slate-500">Data e Horário:</span> <strong className="text-emerald-400 font-mono">{selectedTime}</strong> no dia {new Date(selectedDate + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</p>
+                      <button type="button" onClick={() => goToStep(3)} className="text-[11px] font-semibold text-emerald-400 hover:underline">Alterar</button>
+                    </div>
 
                     <div className="border-t border-slate-800/80 pt-1.5 space-y-1">
-                      <span className="text-slate-400 font-semibold block">Serviços Inclusos ({selectedServices.length}):</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-slate-400 font-semibold">Serviços Inclusos ({selectedServices.length}):</span>
+                        <button type="button" onClick={() => goToStep(1)} className="text-[11px] font-semibold text-emerald-400 hover:underline">Alterar</button>
+                      </div>
                       {selectedServices.map(s => (
                         <div key={s.id} className="flex justify-between text-xs py-0.5">
                           <span className="text-white">• {s.name} ({s.duration_minutes} min)</span>
@@ -1907,7 +2029,7 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                   </div>
 
                   {isClientIdentified ? (
-                    <div className="booking-client-card flex items-center justify-between text-xs p-3.5 rounded-2xl border">
+                    <div className="booking-client-card flex flex-wrap items-center justify-between gap-2 text-xs p-3.5 rounded-[16px] border">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="booking-client-icon w-7 h-7 rounded-lg border flex items-center justify-center shrink-0">
                           <UserCheck className="w-4 h-4" />
@@ -1916,47 +2038,96 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                           Agendando como <strong>{clientName || 'Cliente'}</strong> ({clientPhone})
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setShowManualEditClient(!showManualEditClient)}
-                        className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 underline shrink-0 cursor-pointer ml-2"
-                      >
-                        {showManualEditClient ? 'Ocultar campos' : 'Alterar dados'}
-                      </button>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setShowManualEditClient(!showManualEditClient)}
+                          className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 underline cursor-pointer"
+                        >
+                          {showManualEditClient ? 'Ocultar campos' : 'Editar dados'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleSwitchClient}
+                          className="text-[11px] font-semibold text-slate-400 hover:text-white underline cursor-pointer"
+                        >
+                          Trocar
+                        </button>
+                      </div>
                     </div>
                   ) : null}
 
                   {(!isClientIdentified || showManualEditClient) && (
-                    <>
-                      <div>
-                        <label htmlFor="tenantbooking-field-1" className="block text-xs font-semibold text-slate-300 mb-1">
-                          Seu Nome Completo *
-                        </label>
-                        <input id="tenantbooking-field-1"
-                          type="text"
-                          required
-                          value={clientName}
-                          onChange={(e) => setClientName(e.target.value)}
-                          placeholder="Ex: Carlos Eduardo"
-                          className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
-                        />
-                      </div>
-
+                    <div className="space-y-3 rounded-[16px] border border-[rgb(255_255_255_/_0.12)] bg-[#0B1120]/60 p-3.5">
                       <div>
                         <label htmlFor="tenantbooking-field-2" className="block text-xs font-semibold text-slate-300 mb-1">
                           Seu WhatsApp (com DDD) *
                         </label>
-                        <input id="tenantbooking-field-2"
-                          type="tel"
+                        <div className="flex flex-col sm:flex-row gap-2">
+                          <input
+                            id="tenantbooking-field-2"
+                            type="tel"
+                            inputMode="tel"
+                            autoComplete="tel-national"
+                            required
+                            maxLength={15}
+                            value={clientPhone}
+                            onChange={(e) => {
+                              const formatted = formatPhoneBR(e.target.value);
+                              setClientPhone(formatted);
+                              setPhoneInput(formatted);
+                              if (identifyError) setIdentifyError('');
+                              if (identifySuccessMsg) setIdentifySuccessMsg('');
+                            }}
+                            placeholder="(84) 99999-0000"
+                            className="flex-1 min-h-[44px] bg-[#0B1120] border border-slate-800 rounded-[12px] px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none font-mono"
+                          />
+                          <button
+                            type="button"
+                            disabled={isIdentifyingClient || clientPhone.replace(/\D/g, '').length < 10}
+                            onClick={() => handlePhoneIdentify()}
+                            className="min-h-[44px] px-3.5 py-2 rounded-[12px] border border-emerald-500/35 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 text-xs font-bold transition-colors disabled:opacity-40 shrink-0"
+                          >
+                            {isIdentifyingClient ? 'Buscando...' : 'Já sou cliente'}
+                          </button>
+                        </div>
+                        <p className="text-[10px] text-slate-400 mt-1">
+                          Se já agendou antes aqui, toque em “Já sou cliente” para preencher seu nome e pontos de fidelidade.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label htmlFor="tenantbooking-field-1" className="block text-xs font-semibold text-slate-300 mb-1">
+                          Seu Nome Completo *
+                        </label>
+                        <input
+                          id="tenantbooking-field-1"
+                          type="text"
+                          autoComplete="name"
                           required
-                          maxLength={15}
-                          value={clientPhone}
-                          onChange={(e) => setClientPhone(formatPhoneBR(e.target.value))}
-                          placeholder="(84) 99999-0000"
-                          className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                          value={clientName}
+                          onChange={(e) => {
+                            setClientName(e.target.value);
+                            setNameInput(e.target.value);
+                          }}
+                          placeholder="Ex: Carlos Eduardo"
+                          className="w-full min-h-[44px] bg-[#0B1120] border border-slate-800 rounded-[12px] px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
                         />
                       </div>
-                    </>
+
+                      {identifyError && (
+                        <p className="text-[11px] text-rose-400 font-medium flex items-center gap-1.5">
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          {identifyError}
+                        </p>
+                      )}
+                      {identifySuccessMsg && (
+                        <p className="text-[11px] text-emerald-400 font-medium flex items-center gap-1.5">
+                          <CheckCircle className="w-3.5 h-3.5 shrink-0" />
+                          {identifySuccessMsg}
+                        </p>
+                      )}
+                    </div>
                   )}
 
                   <TurnstileWidget ref={bookingTurnstileRef} action="public_booking" onTokenChange={handleBookingTurnstileToken} />
@@ -1966,8 +2137,8 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                     status={bookingButtonStatus}
                     loadingLabel="Confirmando no sistema..."
                     successLabel="Agendamento confirmado"
-                    icon={<MessageSquare className="w-4 h-4 fill-slate-950" />}
-                    className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-2xl transition-all duration-200 shadow-lg shadow-emerald-500/20 hover:shadow-emerald-500/30 hover:-translate-y-0.5 text-sm mt-1 flex items-center justify-center gap-2 cursor-pointer active:scale-98 disabled:opacity-60 disabled:cursor-wait disabled:hover:translate-y-0"
+                    icon={<MessageSquare className="w-4 h-4" strokeWidth={2.5} />}
+                    className="w-full py-3.5 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] font-bold rounded-[14px] transition-all duration-200 hover:-translate-y-0.5 text-sm mt-1 flex items-center justify-center gap-2 cursor-pointer active:scale-98 disabled:opacity-60 disabled:cursor-wait disabled:hover:translate-y-0"
                   >
                     {`Confirmar Agendamento (R$ ${totalPrice.toFixed(2)})`}
                   </ActionButton>
@@ -1976,20 +2147,20 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
             </div>
           )}
 
-          {/* RODAPÉ DO ESTABELECIMENTO COM ENDEREÇO, TELEFONE, HORÁRIOS E REDES SOCIAIS */}
-          <footer className="mt-8 border-t border-slate-800 bg-slate-950/60 p-5 sm:p-7 space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800/80 pb-5">
+          {/* RODAPÉ DO ESTABELECIMENTO (30% Suporte estrutural) */}
+          <footer className="booking-footer support-surface-block mt-6 border-t border-[rgb(255_255_255/0.12)] bg-[var(--app-support-surface)] text-[var(--app-support-ink)] p-4 sm:p-6 space-y-4 sm:space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[rgb(255_255_255/0.12)] pb-4 sm:pb-5">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center p-2 shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-white/5 border border-[rgb(255_255_255/0.12)] flex items-center justify-center p-1.5 shrink-0">
                   {org.logo_image_url ? (
-                    <img src={org.logo_image_url} alt={org.name} className="w-full h-full rounded-xl object-cover" />
+                    <img src={org.logo_image_url} alt={org.name} className="w-full h-full rounded-[10px] object-cover" />
                   ) : (
                     <BrandLogo variant="mark" className="w-full h-full" />
                   )}
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm sm:text-base text-white">{org.name}</h3>
-                  <p className="text-[11px] text-slate-400">Agendamento online e atendimento</p>
+                  <h3 className="booking-footer-title font-bold text-sm sm:text-base text-[#ffffff]">{org.name}</h3>
+                  <p className="booking-footer-muted text-[11px] text-[var(--app-support-muted)]">Agendamento online e atendimento</p>
                 </div>
               </div>
 
@@ -2001,13 +2172,9 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                       href={url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all border ${
-                        key === 'instagram'
-                          ? 'bg-gradient-to-r from-pink-500/15 via-purple-500/15 to-amber-500/15 text-pink-300 border-pink-500/30 hover:border-pink-500/60 hover:text-pink-200'
-                          : 'bg-[#0B1120] text-slate-300 border-slate-800 hover:border-emerald-500/40 hover:text-emerald-300'
-                      }`}
+                      className="booking-footer-social inline-flex items-center gap-1.5 px-3 py-2 rounded-[12px] text-xs font-bold transition-colors border bg-white/10 text-[var(--app-support-ink)] border-[rgb(255_255_255/0.15)] hover:border-[var(--public-accent)] hover:text-[var(--public-accent)]"
                     >
-                      <Icon className="w-4 h-4" />
+                      <Icon className="w-4 h-4" strokeWidth={2.25} />
                       <span>{label}</span>
                     </a>
                   ))}
@@ -2016,14 +2183,14 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
             </div>
 
             {/* CARDS DE INFORMAÇÃO: ENDEREÇO, TELEFONE E HORÁRIOS */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 sm:gap-3">
               {/* ENDEREÇO */}
-              <div className="booking-footer-card p-4 rounded-2xl border space-y-2">
-                <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
-                  <MapPin className="w-4 h-4 shrink-0" />
+              <div className="booking-footer-card p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border space-y-1.5 sm:space-y-2">
+                <div className="booking-footer-accent flex items-center gap-2 text-[var(--public-accent)] font-bold text-xs uppercase tracking-wider">
+                  <MapPin className="w-4 h-4 shrink-0" strokeWidth={2.25} />
                   <span>Endereço</span>
                 </div>
-                <p className="text-xs text-slate-300 leading-relaxed">
+                <p className="booking-footer-text text-xs text-[var(--app-support-ink)] leading-relaxed">
                   {org.address || 'Endereço disponível sob consulta'}
                   {org.city ? `, ${org.city}` : ''}
                   {org.state ? ` - ${org.state}` : ''}
@@ -2033,21 +2200,21 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                     href={mapsUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400 hover:text-emerald-300 hover:underline pt-1"
+                    className="booking-footer-accent inline-flex items-center gap-1 text-[11px] font-bold text-[var(--public-accent)] hover:underline pt-1"
                   >
-                    <MapPinned className="w-3.5 h-3.5" />
+                    <MapPinned className="w-3.5 h-3.5" strokeWidth={2.25} />
                     Ver no Google Maps
                   </a>
                 )}
               </div>
 
               {/* TELEFONE / WHATSAPP */}
-              <div className="booking-footer-card p-4 rounded-2xl border space-y-2">
-                <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
-                  <Phone className="w-4 h-4 shrink-0" />
+              <div className="booking-footer-card p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border space-y-1.5 sm:space-y-2">
+                <div className="booking-footer-accent flex items-center gap-2 text-[var(--public-accent)] font-bold text-xs uppercase tracking-wider">
+                  <Phone className="w-4 h-4 shrink-0" strokeWidth={2.25} />
                   <span>Telefone & WhatsApp</span>
                 </div>
-                <p className="text-xs text-slate-300 font-mono">
+                <p className="booking-footer-text text-xs text-[var(--app-support-ink)] font-mono">
                   {org.phone ? formatPhoneBR(org.phone) : 'WhatsApp do estabelecimento'}
                 </p>
                 {org.phone && (
@@ -2055,33 +2222,33 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                     href={`https://wa.me/${String(org.phone).replace(/\D/g, '').startsWith('55') ? String(org.phone).replace(/\D/g, '') : `55${String(org.phone).replace(/\D/g, '')}`}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-400 hover:text-emerald-300 hover:underline pt-1"
+                    className="booking-footer-accent inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--public-accent)] hover:underline pt-1"
                   >
-                    <MessageSquare className="w-3.5 h-3.5" />
+                    <MessageSquare className="w-3.5 h-3.5" strokeWidth={2.25} />
                     Iniciar conversa no WhatsApp
                   </a>
                 )}
               </div>
 
               {/* HORÁRIOS */}
-              <div className="booking-footer-card p-4 rounded-2xl border space-y-2">
-                <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase tracking-wider">
-                  <Clock className="w-4 h-4 shrink-0" />
+              <div className="booking-footer-card p-3.5 sm:p-4 rounded-xl sm:rounded-2xl border space-y-1.5 sm:space-y-2">
+                <div className="booking-footer-accent flex items-center gap-2 text-[var(--public-accent)] font-bold text-xs uppercase tracking-wider">
+                  <Clock className="w-4 h-4 shrink-0" strokeWidth={2.25} />
                   <span>Horário de Funcionamento</span>
                 </div>
-                <p className="text-xs text-slate-300">
+                <p className="booking-footer-text text-xs text-[var(--app-support-ink)]">
                   {org.open_hour || '08:00'} às {org.close_hour || '20:00'}
                 </p>
                 {org.break_enabled && org.break_start && org.break_end && (
-                  <p className="text-[11px] text-slate-400">
+                  <p className="booking-footer-muted text-[11px] text-[var(--app-support-muted)]">
                     Intervalo: {org.break_start} às {org.break_end}
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="pt-2 border-t border-slate-800/60">
-              <AgencyCredit centered />
+            <div className="pt-2 border-t border-[rgb(255_255_255/0.12)]">
+              <AgencyCredit centered tone="dark" />
             </div>
           </footer>
         </div>

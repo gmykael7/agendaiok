@@ -265,7 +265,7 @@ export const MakeRecurringModal: React.FC<MakeRecurringModalProps> = ({
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-black text-xs py-2.5 flex items-center justify-center gap-2 transition-all shadow-md shadow-emerald-500/15 active:scale-95 disabled:opacity-50"
+              className="w-full rounded-[12px] bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] font-black text-xs py-2.5 flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>

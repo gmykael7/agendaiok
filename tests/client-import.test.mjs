@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import * as XLSX from 'xlsx';
+import { readSheet } from 'read-excel-file/node';
 import { build } from 'esbuild';
 
 const artifactPath = resolve(process.cwd(), 'tests/artifacts/clientImport.mjs');
@@ -11,17 +11,17 @@ await build({
   entryPoints: ['./src/utils/clientImport.ts'],
   outfile: artifactPath,
   bundle: true,
-  external: ['xlsx'],
+  external: [],
   platform: 'node',
   format: 'esm',
 });
 
 const clientImport = await import(pathToFileURL(artifactPath).href);
 
-test('valida o arquivo clientes_10092026020650.xlsx com 24 colunas e 2 clientes', () => {
+test('valida o arquivo clientes_10092026020650.xlsx com 24 colunas e 2 clientes', async () => {
   const filePath = resolve(process.cwd(), 'clientes_10092026020650.xlsx');
   const buffer = readFileSync(filePath);
-  const workbook = XLSX.read(buffer, { type: 'buffer' });
+  const workbook = await readSheet(buffer, 1);
 
   const result = clientImport.parseAndValidateClientWorkbook(workbook);
 
@@ -113,10 +113,7 @@ test('aplica importação no CRM do AgendAI: insere novos e atualiza existentes'
 });
 
 test('rejeita planilhas sem coluna Nome', () => {
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.json_to_sheet([{ Celular: '84999999999', Email: 'teste@email.com' }]);
-  XLSX.utils.book_append_sheet(wb, ws, 'Dados');
-
+  const wb = [['Celular', 'Email'], ['84999999999', 'teste@email.com']];
   assert.throws(() => {
     clientImport.parseAndValidateClientWorkbook(wb);
   }, /coluna "Nome"/);

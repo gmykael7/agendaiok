@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "AgendAI - Gestão para Barbearias",
+  "name": "AgendAI - Gestão & Agendamento",
   "short_name": "AgendAI",
-  "description": "Plataforma completa de gestão e agendamento para barbearias: agenda online, clientes, atendimentos, caixa e controle de equipe.",
+  "description": "Plataforma completa de gestão e agendamento para barbearias e salões de beleza: agenda online, clientes, atendimentos, caixa e controle de equipe.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "/",

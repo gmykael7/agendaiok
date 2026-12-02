@@ -48,19 +48,22 @@ export function formatIcsDate(date: Date): string {
 /**
  * Gera URL universal para adicionar o agendamento ao Google Agenda com 1 clique.
  */
+import { getBusinessTerminology } from './businessType';
+
 export function buildGoogleCalendarUrl(org: Organization, app: Appointment): string {
   const { start, end } = getAppointmentDateRange(app);
   const startStr = formatGoogleCalendarDate(start);
   const endStr = formatGoogleCalendarDate(end);
 
+  const term = getBusinessTerminology(org);
   const title = `${app.service_name || 'Atendimento'} - ${org.name}`;
   const details = [
-    `💈 Atendimento na ${org.name}`,
-    `👤 Profissional: ${app.barber_name}`,
+    `${term.isSalon ? '✨' : '💈'} Atendimento ${term.prepositionNaNo} ${org.name}`,
+    `👤 ${term.professionalSingular}: ${app.barber_name}`,
     `✂️ Serviço: ${app.service_name}`,
     `💰 Valor: R$ ${Number(app.price || 0).toFixed(2)}`,
     app.client_name ? `Cliente: ${app.client_name}` : '',
-    org.phone ? `Contato da barbearia: ${org.phone}` : '',
+    org.phone ? `Contato ${term.prepositionDaDo}: ${org.phone}` : '',
     org.address ? `Endereço: ${org.address}` : '',
     '',
     `Agendado via AgendAI (https://meuagendai.fun/agendar/${org.slug || ''})`,
@@ -83,6 +86,7 @@ export function buildGoogleCalendarUrl(org: Organization, app: Appointment): str
  * Gera o conteúdo do arquivo universal iCalendar (.ics) compatível com Apple Calendar e Outlook.
  */
 export function generateIcsContent(org: Organization, app: Appointment): string {
+  const term = getBusinessTerminology(org);
   const { start, end } = getAppointmentDateRange(app);
   const startUtc = formatIcsDate(start);
   const endUtc = formatIcsDate(end);
@@ -91,8 +95,8 @@ export function generateIcsContent(org: Organization, app: Appointment): string 
   const title = `${app.service_name || 'Atendimento'} - ${org.name}`.replace(/[\\;,]/g, ' ');
   const location = (org.address || org.name).replace(/[\\;,]/g, ' ');
   const details = [
-    `Atendimento na ${org.name}`,
-    `Profissional: ${app.barber_name}`,
+    `Atendimento ${term.prepositionNaNo} ${org.name}`,
+    `${term.professionalSingular}: ${app.barber_name}`,
     `Servico: ${app.service_name}`,
     `Valor: R$ ${Number(app.price || 0).toFixed(2)}`,
     app.client_name ? `Cliente: ${app.client_name}` : '',
@@ -120,7 +124,7 @@ export function generateIcsContent(org: Organization, app: Appointment): string 
     'BEGIN:VALARM',
     'TRIGGER:-PT1H',
     'ACTION:DISPLAY',
-    'DESCRIPTION:Lembrete de agendamento na barbearia em 1 hora',
+    `DESCRIPTION:Lembrete de agendamento ${term.prepositionNaNo} em 1 hora`,
     'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',

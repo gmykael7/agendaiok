@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import { ActionButton } from '../components/common/ActionButton';
 import { Client, Appointment, Organization, Barber, Service, RecurringSchedule } from '../types';
-import { clientIdentityKey, dedupeClients, normalizeClientPhone, upsertClient } from '../utils/clients';
+import { clientIdentityKey, dedupeClients, markClientAsFixed, normalizeClientPhone, upsertClient } from '../utils/clients';
 import { buildClientWhatsAppUrl, WhatsAppAction } from '../utils/whatsapp';
 import {
   getClientCrmStats,
@@ -48,6 +48,9 @@ import { LoyaltyCardWidget } from '../components/loyalty/LoyaltyCardWidget';
 import { addLoyaltyStampToClient, redeemLoyaltyRewardFromClient } from '../utils/loyalty';
 import type { SpreadsheetValidationResult } from '../utils/clientImport';
 import { AdminRecurringSchedulesManager } from '../components/recurring/AdminRecurringSchedulesManager';
+import { MakeRecurringModal } from '../components/recurring/MakeRecurringModal';
+import { readSheet } from 'read-excel-file/browser';
+import writeXlsxFile from 'write-excel-file/browser';
 
 interface ClientesViewProps {
   clients: Client[];
@@ -60,6 +63,9 @@ interface ClientesViewProps {
   services?: Service[];
   recurringSchedules?: RecurringSchedule[];
   setRecurringSchedules?: React.Dispatch<React.SetStateAction<RecurringSchedule[]>>;
+  openRecurringOnMount?: boolean;
+  onRecurringOpened?: () => void;
+  onCloudSnapshotCommitted?: (updatedAt: string) => void;
 }
 
 type ClientFilter = 'all' | 'active' | 'inactive';
@@ -87,12 +93,16 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
   services = [],
   recurringSchedules = [],
   setRecurringSchedules,
+  openRecurringOnMount = false,
+  onRecurringOpened,
+  onCloudSnapshotCommitted,
 }) => {
-  const [activeMainTab, setActiveMainTab] = useState<'crm' | 'recurring'>('crm');
+  const [activeMainTab, setActiveMainTab] = useState<'crm' | 'recurring'>(openRecurringOnMount ? 'recurring' : 'crm');
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [whatsAppClient, setWhatsAppClient] = useState<Client | null>(null);
   const [selectedClient, setSelectedClient] = useState<Client | null>(null);
+  const [recurringSeedAppointment, setRecurringSeedAppointment] = useState<Appointment | null>(null);
   const [profileNotes, setProfileNotes] = useState('');
   const [profileHaircutNotes, setProfileHaircutNotes] = useState('');
   const [profileBirthDate, setProfileBirthDate] = useState('');
@@ -131,7 +141,11 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
 
     appointments.forEach((appointment) => {
       const phoneKey = normalizeClientPhone(appointment.client_phone);
-      const key = phoneKey ? `phone:${phoneKey}` : `name:${appointment.client_name.toLowerCase().trim()}`;
+      const key = clientIdentityKey({
+        name: appointment.client_name,
+        phone: appointment.client_phone,
+        org_id: appointment.org_id || org.id,
+      });
       if (archivedKeys.has(key)) return;
       if (!map.has(key)) {
         map.set(key, {
@@ -146,7 +160,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
     });
 
     return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-  }, [clients, appointments]);
+  }, [clients, appointments, org.id]);
 
   const appointmentsIndex = useMemo(() => createClientAppointmentsIndex(appointments), [appointments]);
 
@@ -198,6 +212,10 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
   );
 
   useEffect(() => {
+    if (openRecurringOnMount) onRecurringOpened?.();
+  }, [openRecurringOnMount, onRecurringOpened]);
+
+  useEffect(() => {
     const id = consumeClientSearchFocus();
     if (!id) return;
     const target = allClients.find((client) => client.id === id);
@@ -241,7 +259,6 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
   // Os cabeçalhos são os que a própria importação reconhece, então a planilha volta sem ajustes.
   const handleExportClients = async () => {
     try {
-      const XLSX = await import('xlsx');
       const rows = allClients.map((client) => ({
         Nome: client.name,
         Celular: client.phone && client.phone !== 'Não informado' ? client.phone : '',
@@ -252,11 +269,11 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
         Pontos: Number(client.loyalty_points || 0),
         Observações: client.notes || '',
       }));
-      const sheet = XLSX.utils.json_to_sheet(rows);
-      const book = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(book, sheet, 'Clientes');
+      const headers = Object.keys(rows[0] || {});
+      const data = [headers, ...rows.map((row) => headers.map((header) => row[header as keyof typeof row]))];
       const date = localDateKey();
-      XLSX.writeFile(book, `clientes-agendai-${date}.xlsx`);
+      const workbook = writeXlsxFile(data as any, { sheet: 'Clientes' });
+      await workbook.toFile(`clientes-agendai-${date}.xlsx`);
     } catch (error) {
       console.error('Falha ao exportar clientes:', error);
       setImportError('Não foi possível exportar a planilha agora. Tente novamente.');
@@ -270,13 +287,18 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
 
     setImportError('');
     try {
-      const [XLSX, { parseAndValidateClientWorkbook, applyClientsToCrm }] = await Promise.all([
-        import('xlsx'),
+      const extension = file.name.toLowerCase().split('.').pop() || '';
+      if (!['xlsx', 'xls', 'csv'].includes(extension)) {
+        throw new Error('Selecione um arquivo .xlsx, .xls ou .csv.');
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error('A planilha excede o limite de 5 MB.');
+      }
+      const [{ parseAndValidateClientWorkbook, applyClientsToCrm }, rows] = await Promise.all([
         import('../utils/clientImport'),
+        readSheet(file, 1),
       ]);
-      const buffer = await file.arrayBuffer();
-      const workbook = XLSX.read(buffer, { type: 'array', cellDates: false });
-      const validation = parseAndValidateClientWorkbook(workbook);
+      const validation = parseAndValidateClientWorkbook(rows);
 
       const applied = applyClientsToCrm(clients, validation.importedClients, org.id);
       setClients(applied.nextClients);
@@ -304,7 +326,10 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
     setSelectedClient(client);
     setProfileNotes(client.notes || '');
     setProfileHaircutNotes(client.haircut_notes || '');
-    setProfileBirthDate(client.birth_date || '');
+    const rawBirth = client.birth_date || '';
+    const ddmmyyyyMatch = rawBirth.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    const normalizedBirth = ddmmyyyyMatch ? `${ddmmyyyyMatch[3]}-${ddmmyyyyMatch[2]}-${ddmmyyyyMatch[1]}` : rawBirth;
+    setProfileBirthDate(normalizedBirth);
     setProfilePreferences(client.preferences || '');
     setEditingName(client.name);
     setEditingPhone(client.phone || '');
@@ -473,8 +498,54 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
     if (!selectedClient) return;
     const selectedPhone = normalizeClientPhone(selectedClient.phone);
     const update = (client: Client) => ({ ...client, subscription_plan_id: planId || undefined, subscription_started_at: planId ? (client.subscription_plan_id === planId ? client.subscription_started_at : new Date().toISOString()) : undefined, subscription_cycle_start: planId ? (client.subscription_plan_id === planId ? client.subscription_cycle_start : new Date().toISOString()) : undefined, subscription_services_used: planId ? (client.subscription_plan_id === planId ? client.subscription_services_used : 0) : undefined });
-    setClients(current => current.map(client => selectedPhone ? normalizeClientPhone(client.phone) === selectedPhone ? update(client) : client : client.id === selectedClient.id ? update(client) : client));
+    setClients(current => current.map(client => client.id === selectedClient.id && client.org_id === selectedClient.org_id ? update(client) : client));
     setSelectedClient(current => current ? update(current) : current);
+  };
+
+  const clientHasRecurringSchedule = (client: Pick<Client, 'name' | 'phone'>) => recurringSchedules.some(schedule => {
+    if (schedule.status !== 'ACTIVE' && schedule.status !== 'PAUSED') return false;
+    const phone = normalizeClientPhone(client.phone);
+    return phone
+      ? normalizeClientPhone(schedule.client_phone) === phone
+      : schedule.client_name.trim().toLocaleLowerCase('pt-BR') === client.name.trim().toLocaleLowerCase('pt-BR');
+  });
+
+  const openRecurringSetup = (client: Client) => {
+    const phone = normalizeClientPhone(client.phone);
+    const cleanName = client.name.trim().toLocaleLowerCase('pt-BR');
+    const existingAppointment = appointments.find(appointment => {
+      const apptPhone = normalizeClientPhone(appointment.client_phone);
+      return phone && apptPhone
+        ? phone === apptPhone
+        : appointment.client_name.trim().toLocaleLowerCase('pt-BR') === cleanName;
+    });
+    const currentDate = localDateKey(new Date());
+    const firstBarber = barbers[0];
+    const firstService = services[0];
+    const seed: Appointment = existingAppointment || {
+      id: `fixed-setup-${client.id}`,
+      org_id: org.id,
+      client_name: client.name,
+      client_phone: client.phone,
+      service_id: firstService?.id || '',
+      service_name: firstService?.name || 'Atendimento',
+      barber_id: firstBarber?.id || '',
+      barber_name: firstBarber?.full_name || '',
+      start_time: '14:00',
+      price: Number(firstService?.price || 0),
+      status: 'scheduled',
+      date: currentDate,
+    };
+    setRecurringSeedAppointment(seed);
+  };
+
+  const handleRecurringCreated = (client: Pick<Client, 'name' | 'phone' | 'org_id'>) => {
+    setClients(current => markClientAsFixed(current, { ...client, org_id: client.org_id || org.id }));
+    setActiveMainTab('recurring');
+    const phone = normalizeClientPhone(client.phone);
+    setSelectedClient(current => current && (phone ? normalizeClientPhone(current.phone) === phone : current.name === client.name)
+      ? { ...current, fixed_client: true }
+      : current);
   };
 
   const registerSubscriptionUse = () => {
@@ -519,7 +590,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
         </div>
 
         <div className="flex flex-col min-[420px]:flex-row gap-2 shrink-0">
-          <input ref={importInputRef} type="file" accept=".xlsx,.xls" onChange={handleImportClients} className="sr-only" aria-label="Importar clientes de uma planilha Excel" />
+          <input ref={importInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleImportClients} className="sr-only" aria-label="Importar clientes de uma planilha Excel ou CSV" />
           <button
             type="button"
             onClick={() => void handleExportClients()}
@@ -586,6 +657,8 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
           barbers={barbers}
           services={services}
           clients={clients}
+          setClients={setClients}
+          onCloudSnapshotCommitted={onCloudSnapshotCommitted}
           appointments={appointments}
         />
       ) : (
@@ -603,7 +676,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       )}
 
       {importResult && (
-        <section className="rounded-3xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/[0.08] to-cyan-500/[0.05] p-4 sm:p-5 shadow-lg space-y-3">
+        <section className="rounded-[24px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] p-4 sm:p-5 space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-emerald-400/30 bg-emerald-400/15 text-emerald-300">
@@ -676,7 +749,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       </div>
 
       {inactiveClients.length > 0 && (
-        <section className="rounded-3xl border border-amber-300/20 bg-gradient-to-r from-amber-300/5 to-transparent p-4 sm:p-5 shadow-md">
+        <section className="rounded-[24px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] p-4 sm:p-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
             <div>
               <p className="text-[10px] uppercase tracking-[0.18em] text-amber-200 font-black">Oportunidades de retorno</p>
@@ -722,36 +795,59 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
 
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="relative w-full lg:w-96">
-          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" strokeWidth={2} />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Buscar cliente, serviço ou profissional..."
             aria-label="Buscar cliente, serviço ou profissional"
-            className="w-full bg-[#121B2E] border border-slate-800 rounded-2xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none shadow-sm"
+            className="w-full bg-[#121B2E] border border-slate-800 rounded-2xl pl-10 pr-10 py-2.5 text-xs text-white placeholder-slate-500 focus:border-emerald-500 focus:outline-none shadow-sm"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Limpar busca de clientes"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-800 hover:text-white"
+            >
+              <X className="w-3.5 h-3.5" strokeWidth={2} />
+            </button>
+          )}
         </div>
 
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 mask-scroll-x">
+        <div role="radiogroup" aria-label="Filtrar clientes" className="flex flex-wrap items-center gap-2">
           {([
             ['all', 'Todos', allClients.length],
             ['active', 'Ativos', activeClients.length],
             ['inactive', 'Inativos', inactiveClients.length],
-          ] as const).map(([value, label, count]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setFilter(value)}
-              className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-bold transition-all active:scale-95 ${filter === value ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 shadow-sm' : 'border-slate-800 bg-[#121B2E] text-slate-400 hover:text-white'}`}
-            >
-              {label} <span className="ml-1 opacity-70 font-mono">({count})</span>
-            </button>
-          ))}
+          ] as const).map(([value, label, count]) => {
+            const isSelected = filter === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                onClick={() => setFilter(value)}
+                className={`min-h-10 shrink-0 rounded-[12px] border px-3.5 py-2 text-xs font-bold transition-all active:scale-95 flex items-center gap-2 ${
+                  isSelected
+                    ? 'border-[var(--brand-color)] bg-[var(--brand-accent-soft)] text-[var(--app-text-primary)]'
+                    : 'border-[var(--app-border-color)] bg-[var(--app-surface-color)] text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
+                }`}
+              >
+                <span className={`h-3 w-3 rounded-full border flex items-center justify-center shrink-0 ${isSelected ? 'border-[var(--brand-color)]' : 'border-[var(--app-border-strong)]'}`}>
+                  {isSelected && <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand-color)]" />}
+                </span>
+                <span>{label}</span>
+                <span className="opacity-70 font-mono">({count})</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className={filtered.length === 0 ? 'bg-[#121B2E] border border-slate-800 rounded-3xl overflow-hidden shadow-xl' : 'grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-3.5 sm:gap-4'}>
+      <div className={filtered.length === 0 ? 'bg-[var(--app-surface-color)] border border-[var(--app-border-color)] rounded-[24px] overflow-hidden' : 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,310px),1fr))] gap-3.5 sm:gap-4'}>
         {filtered.length === 0 ? (
           <div className="p-12 text-center max-w-sm mx-auto space-y-3">
             <div className="w-12 h-12 rounded-2xl bg-slate-800/80 text-slate-400 flex items-center justify-center mx-auto border border-slate-700/60">
@@ -759,10 +855,16 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             </div>
             <h4 className="font-bold text-white text-base">{allClients.length === 0 ? 'Sua base de clientes começa aqui' : 'Nenhum cliente encontrado'}</h4>
             <p className="text-xs text-slate-400">{allClients.length === 0 ? 'Clientes entram sozinhos a cada agendamento. Para começar com a sua base, importe uma planilha.' : 'Ajuste a busca ou o filtro selecionado.'}</p>
-            {allClients.length === 0 && (
+            {allClients.length === 0 ? (
               <button type="button" onClick={() => importInputRef.current?.click()} className="mt-2 px-4 py-2.5 bg-cyan-400/10 hover:bg-cyan-400/15 text-cyan-200 border border-cyan-400/25 font-bold rounded-xl text-xs inline-flex items-center gap-2 active:scale-95 transition-all">
                 <FileSpreadsheet className="w-4 h-4" /> Importar planilha
               </button>
+            ) : (
+              (search || filter !== 'all') && (
+                <button type="button" onClick={() => { setSearch(''); setFilter('all'); }} className="mt-2 min-h-10 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold rounded-xl text-xs inline-flex items-center gap-2 active:scale-95 transition-all">
+                  Limpar filtros
+                </button>
+              )
             )}
           </div>
         ) : (
@@ -787,6 +889,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-1">
                         <Phone className="w-3 h-3 text-slate-500" /> {client.phone || 'Sem telefone'}
                       </p>
+                      {clientHasRecurringSchedule(client) && <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-amber-200"><Star className="h-3 w-3" /> Cliente fixo</p>}
                       <p className="text-[11px] text-cyan-300/80 mt-1 truncate">Preferência: {stats.favoriteService}</p>
                       <p className="text-[10px] text-amber-200 mt-1 flex items-center gap-1 font-bold"><Award className="w-3 h-3" /> {Number(client.loyalty_points || 0)} pontos</p>
                     </div>
@@ -805,7 +908,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       <p className="text-[10px] uppercase tracking-wide text-slate-400 font-semibold">Última visita</p>
                       <p className="text-xs font-bold text-slate-200 mt-0.5">{stats.lastVisitLabel}</p>
                     </div>
-                    <div className="flex items-center justify-end gap-2 col-span-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2 col-span-2">
                       <button
                         type="button"
                         onClick={() => openProfile(client)}
@@ -813,6 +916,16 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       >
                         Ver perfil
                       </button>
+                      {!clientHasRecurringSchedule(client) && (
+                        <button
+                          type="button"
+                          onClick={() => openRecurringSetup(client)}
+                          className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 text-[11px] font-bold text-amber-200 hover:bg-amber-300/15 transition-colors active:scale-95"
+                          title="Configurar dia, horário e frequência fixos"
+                        >
+                          <Star className="h-3.5 w-3.5" /> Tornar fixo
+                        </button>
+                      )}
                       {client.phone && client.phone !== 'Não informado' && (
                         <button
                           type="button"
@@ -928,9 +1041,9 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
       )}
 
       {selectedClient && selectedStats && (
-        <Modal label="Detalhes do cliente" onClose={() => setSelectedClient(null)} className="fixed inset-0 z-[220] app-mobile-modal bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5" onClick={() => setSelectedClient(null)}>
-          <div className="modal-shell-fixed w-full max-w-4xl max-h-[88dvh] rounded-3xl border border-slate-700 bg-[#0b1426] shadow-2xl" onClick={(event) => event.stopPropagation()}>
-            <div className="modal-static-header bg-[#0b1426]/95 backdrop-blur-xl border-b border-slate-800 p-4 sm:p-5 flex items-start justify-between gap-3">
+        <Modal label="Detalhes do cliente" onClose={() => setSelectedClient(null)} className="fixed inset-0 z-[220] app-mobile-modal bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+          <div className="modal-shell-fixed w-full max-w-4xl max-h-[88dvh] rounded-3xl border border-slate-700 bg-[#0b1426] shadow-2xl">
+            <div className="modal-static-header bg-[#0b1426]/95 backdrop-blur-xl border-b border-slate-800 p-4 sm:p-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex items-center gap-3.5 min-w-0">
                 <div className="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center font-black text-lg shrink-0">
                   {selectedClient.name.charAt(0).toUpperCase()}
@@ -965,11 +1078,13 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     ) : (
                       <span className="text-[9px] uppercase tracking-wider font-black text-emerald-300 border border-emerald-400/25 bg-emerald-400/10 rounded-full px-2 py-0.5">Relacionamento ativo</span>
                     )}
+                    {clientHasRecurringSchedule(selectedClient) && <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-0.5 text-[9px] font-black uppercase text-amber-200">Cliente fixo</span>}
                   </div>
                   <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5"><Phone className="w-3.5 h-3.5 text-emerald-400" /> {selectedClient.phone}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center justify-end gap-1.5 shrink-0">
+                {!clientHasRecurringSchedule(selectedClient) && <button type="button" onClick={() => openRecurringSetup(selectedClient)} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-amber-300/30 bg-amber-300/10 px-3 text-xs font-bold text-amber-200 hover:bg-amber-300/15"><Star className="h-4 w-4" />Tornar fixo</button>}
                 <button
                   type="button"
                   onClick={() => { setEditingName(selectedClient.name); setEditingPhone(selectedClient.phone || ''); setShowNameEditor(true); }}
@@ -1073,7 +1188,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 </div>
               )}
 
-              <section className="rounded-2xl border border-amber-300/20 bg-gradient-to-r from-amber-300/[0.09] to-transparent p-4 sm:p-5">
+              <section className="rounded-[20px] border border-[var(--app-border-color)] bg-[var(--app-surface-dark)] p-4 sm:p-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div className="flex gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-amber-300/25 bg-amber-300/10 text-amber-200"><Award className="w-5 h-5" /></div>
@@ -1083,7 +1198,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       <p className="mt-1 text-[11px] leading-relaxed text-slate-400">Retornos concluídos ganham 10 pontos automaticamente. Some indicações, compras e eventos aqui; prefira recompensas de experiência em vez de desconto.</p>
                     </div>
                   </div>
-                  <span className="text-[11px] font-semibold text-amber-200/80">Troca: 100 pts = experiência premium</span>
+                  <span className="text-[11px] font-semibold text-amber-800 dark:text-amber-200/80">Troca: 100 pts = experiência premium</span>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {[
@@ -1100,15 +1215,15 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                     { label: 'Limpeza de pele', points: 100 },
                   ].map(({ label, points }) => {
                     const canRedeem = Number(selectedClient.loyalty_points || 0) >= points;
-                    return <button key={label} type="button" disabled={!canRedeem} onClick={() => adjustLoyaltyPoints(-points)} className="flex items-center justify-between rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-40 hover:bg-emerald-400/10 active:scale-95"><span className="flex items-center gap-2 text-[10px] font-bold text-emerald-100"><Gift className="w-3.5 h-3.5 text-emerald-300" />{label}</span><span className="text-[10px] font-black text-emerald-300">{points} pts</span></button>;
+                    return <button key={label} type="button" disabled={!canRedeem} onClick={() => adjustLoyaltyPoints(-points)} className="flex items-center justify-between rounded-xl border border-emerald-400/20 bg-emerald-400/[0.06] px-3 py-2.5 text-left disabled:cursor-not-allowed disabled:opacity-40 hover:bg-emerald-400/10 active:scale-95"><span className="flex items-center gap-2 text-[10px] font-bold text-[var(--app-text-primary)]"><Gift className="w-3.5 h-3.5 text-emerald-300" />{label}</span><span className="text-[10px] font-black text-emerald-300">{points} pts</span></button>;
                   })}
                 </div>
               </section>
 
-              <section className="rounded-2xl border border-violet-400/20 bg-violet-400/[0.05] p-4 sm:p-5">
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-violet-200">Clube de Assinaturas</p>
-                <div className="mt-3 flex flex-col sm:flex-row gap-2 sm:items-center"><select value={selectedClient.subscription_plan_id || ''} onChange={event => assignSubscription(event.target.value)} className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs text-white"><option value="">Cliente sem assinatura</option>{(org.subscription_plans || []).filter(plan => plan.active !== false).map(plan => <option key={plan.id} value={plan.id}>{plan.name} · R$ {plan.monthly_price.toFixed(2).replace('.', ',')}/mês</option>)}</select>{selectedClient.subscription_plan_id && <span className="text-[10px] text-violet-200">Ativo desde {new Date(selectedClient.subscription_started_at || Date.now()).toLocaleDateString('pt-BR')}</span>}</div>
-                {selectedClient.subscription_plan_id && (() => { const plan = (org.subscription_plans || []).find(item => item.id === selectedClient.subscription_plan_id); if (!plan) return null; const currentMonth = new Date().toISOString().slice(0, 7); const used = String(selectedClient.subscription_cycle_start || '').slice(0, 7) === currentMonth ? Number(selectedClient.subscription_services_used || 0) : 0; const remaining = Math.max(0, plan.included_services - used); return <div className="mt-3 rounded-xl bg-slate-950/60 border border-violet-400/15 p-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-300"><strong className="text-violet-200">Ciclo atual:</strong> {used}/{plan.included_services} usado(s) · {remaining} restante(s)</p><button type="button" disabled={remaining <= 0} onClick={registerSubscriptionUse} className="rounded-lg bg-violet-400 px-3 py-2 text-[10px] font-black text-slate-950 disabled:opacity-40">Registrar uso</button></div>; })()}
+              <section className="rounded-2xl border border-violet-600/25 bg-violet-500/10 dark:border-violet-400/20 dark:bg-violet-400/[0.05] p-4 sm:p-5">
+                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-violet-700 dark:text-violet-200">Clube de Assinaturas</p>
+                <div className="mt-3 flex flex-col sm:flex-row gap-2 sm:items-center"><select value={(org.subscription_plans || []).some(plan => plan.id === selectedClient.subscription_plan_id && plan.active !== false) ? selectedClient.subscription_plan_id : ''} onChange={event => assignSubscription(event.target.value)} className="flex-1 rounded-xl border border-slate-700 bg-slate-950 px-3 py-2.5 text-xs text-white"><option value="">Cliente sem assinatura</option>{(org.subscription_plans || []).filter(plan => plan.active !== false).map(plan => <option key={plan.id} value={plan.id}>{plan.name} · R$ {plan.monthly_price.toFixed(2).replace('.', ',')}/mês</option>)}</select>{selectedClient.subscription_plan_id && (org.subscription_plans || []).some(plan => plan.id === selectedClient.subscription_plan_id) && <span className="text-[10px] text-violet-700 dark:text-violet-200">Ativo desde {new Date(selectedClient.subscription_started_at || Date.now()).toLocaleDateString('pt-BR')}</span>}</div>
+                {selectedClient.subscription_plan_id && (() => { const plan = (org.subscription_plans || []).find(item => item.id === selectedClient.subscription_plan_id); if (!plan) return null; const currentMonth = new Date().toISOString().slice(0, 7); const used = String(selectedClient.subscription_cycle_start || '').slice(0, 7) === currentMonth ? Number(selectedClient.subscription_services_used || 0) : 0; const remaining = Math.max(0, plan.included_services - used); return <div className="mt-3 rounded-xl bg-slate-950/60 border border-violet-400/15 p-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-300"><strong className="text-violet-700 dark:text-violet-200">Ciclo atual:</strong> {used}/{plan.included_services} usado(s) · {remaining} restante(s)</p><button type="button" disabled={remaining <= 0} onClick={registerSubscriptionUse} className="rounded-lg bg-violet-400 px-3 py-2 text-[10px] font-black text-slate-950 disabled:opacity-40">Registrar uso</button></div>; })()}
                 {!org.subscription_plans?.length && <p className="mt-2 text-[10px] text-slate-500">Crie planos na aba Assinaturas para vinculá-los aos clientes.</p>}
               </section>
 
@@ -1131,7 +1246,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
               <div className="grid lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-4">
                 <section className="rounded-2xl border border-slate-800 bg-slate-950/40 p-4 sm:p-5 shadow-sm space-y-4">
                   {/* FICHA TÉCNICA DO CORTE */}
-                  <div className="client-profile-haircut-card bg-gradient-to-br from-amber-500/10 via-slate-950 to-slate-900 border border-amber-500/30 rounded-2xl p-4 shadow-sm">
+                  <div className="client-profile-haircut-card bg-[var(--app-surface-color)] border border-[var(--app-border-color)] rounded-[18px] p-4">
                     <div className="flex items-center gap-2 mb-2">
                       <div className="w-7 h-7 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center">
                         <Scissors className="w-3.5 h-3.5" />
@@ -1158,10 +1273,9 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                         Data de Aniversário
                       </label>
                       <input
-                        type="text"
+                        type="date"
                         value={profileBirthDate}
                         onChange={(e) => setProfileBirthDate(e.target.value)}
-                        placeholder="DD/MM ou AAAA-MM-DD"
                         className="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono"
                       />
                     </div>
@@ -1188,7 +1302,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                       value={profileNotes}
                       onChange={(event) => setProfileNotes(event.target.value)}
                       rows={2}
-                      placeholder="Ex: Costuma vir sextas no fim da tarde, amigo do barbeiro..."
+                      placeholder="Ex: Costuma vir sextas no fim da tarde, prefere atendimento rápido..."
                       className="w-full rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white placeholder:text-slate-600 focus:outline-none focus:border-emerald-500 resize-y"
                     />
                   </div>
@@ -1199,7 +1313,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                         <CheckCircle2 className="w-4 h-4" /> Ficha atualizada com sucesso!
                       </span>
                     ) : (
-                      <span className="text-[10px] text-slate-500">Alterações salvas no CRM da barbearia.</span>
+                      <span className="text-[10px] text-slate-500">Alterações salvas no CRM do estabelecimento.</span>
                     )}
 
                     <button
@@ -1246,11 +1360,19 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
                 {selectedStats.totalVisits === 0 && !selectedStats.upcomingAppointment ? (
                   <div className="rounded-xl border border-cyan-400/20 bg-cyan-400/5 px-4 py-3 text-xs text-cyan-200 flex items-center gap-2"><UserRound className="w-4 h-4" /> Cliente cadastrado, ainda sem atendimento concluído.</div>
                 ) : selectedInactive ? (
-                  <div className="rounded-xl border border-amber-300/20 bg-amber-300/5 px-4 py-3 text-xs text-amber-100 flex items-center gap-2"><UserMinus className="w-4 h-4" /> Há {selectedStats.daysSinceLastVisit} dias sem atendimento concluído.</div>
+                  <div className="rounded-xl border border-amber-600/30 bg-amber-500/15 px-4 py-3 text-xs font-medium text-amber-900 dark:border-amber-300/20 dark:bg-amber-300/5 dark:text-amber-100 flex items-center gap-2"><UserMinus className="w-4 h-4" /> Há {selectedStats.daysSinceLastVisit} dias sem atendimento concluído.</div>
                 ) : (
-                  <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 px-4 py-3 text-xs text-emerald-200 flex items-center gap-2"><UserCheck className="w-4 h-4" /> Cliente dentro da janela ativa de relacionamento.</div>
+                  <div className="rounded-xl border border-emerald-600/25 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-900 dark:border-emerald-400/20 dark:bg-emerald-400/5 dark:text-emerald-200 flex items-center gap-2"><UserCheck className="w-4 h-4" /> Cliente dentro da janela ativa de relacionamento.</div>
                 )}
               </div>
+            </div>
+            <div className="modal-static-footer sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-slate-800 bg-[#0b1426]/95 p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+              <button type="button" onClick={() => setSelectedClient(null)} className="min-h-11 rounded-xl bg-slate-800 px-4 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 transition-colors">
+                Fechar
+              </button>
+              <button type="button" onClick={saveNotes} className="min-h-11 rounded-xl bg-emerald-500 px-5 py-2 text-xs font-black text-slate-950 hover:bg-emerald-400 flex items-center gap-2 transition-all active:scale-95 shadow-sm">
+                <Save className="w-4 h-4" /> Salvar ficha
+              </button>
             </div>
           </div>
         </Modal>
@@ -1282,6 +1404,20 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             </form>
           </div>
         </Modal>
+      )}
+
+      {recurringSeedAppointment && (
+        <MakeRecurringModal
+          appointment={recurringSeedAppointment}
+          org={org}
+          barbers={barbers}
+          services={services}
+          recurringSchedules={recurringSchedules}
+          setRecurringSchedules={setRecurringSchedules || (() => {})}
+          appointments={appointments}
+          onClose={() => setRecurringSeedAppointment(null)}
+          onSuccess={(schedule) => handleRecurringCreated({ name: schedule.client_name, phone: schedule.client_phone, org_id: org.id })}
+        />
       )}
     </div>
   );

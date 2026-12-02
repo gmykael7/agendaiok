@@ -1,5 +1,6 @@
 import type { Appointment, Barber, Organization, Service } from '../types';
 import { generateBusinessSlots, isBookableBusinessDateTime, timeToMinutes } from '../utils/scheduling';
+import { getBusinessTerminology } from '../utils/businessType';
 
 // O projeto ainda não tem fuso por estabelecimento. Este piloto usa Brasília/Fortaleza.
 export const ASSISTANT_TIME_ZONE = 'America/Fortaleza';
@@ -149,7 +150,8 @@ export function answerBookingAssistant(data: AssistantData, message: string, inp
   const response: AssistantReply = { reply: '', mode: aiIntent ? 'ai' : 'guided', selection, slots: [] };
   // Nunca executa nem anuncia gravações, cancelamentos ou acesso administrativo.
   if (/cancel|remarc|fatur|receita|comiss|senha|outro cliente|lista de clientes/.test(normalize(message))) {
-    response.reply = 'Neste piloto ajudo com serviços e novos horários. Para alterar uma reserva ou falar sobre sua conta, entre em contato com a barbearia.';
+    const term = getBusinessTerminology(data.org);
+    response.reply = `Neste piloto ajudo com serviços e novos horários. Para alterar uma reserva ou falar sobre sua conta, entre em contato com ${term.definiteArticle}.`;
     return response;
   }
   if (intent.topic === 'services') {

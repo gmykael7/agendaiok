@@ -30,6 +30,7 @@ import { bookingSlugFromLocation, isPublicBookingLocation } from './utils/routes
 import { useClipboard } from './hooks/useClipboard';
 import { Modal } from './components/common/Modal';
 import { PwaInstallBanner } from './components/common/PwaInstallBanner';
+import { getBusinessTerminology } from './utils/businessType';
 
 const DashboardView = lazy(() => import('./views/DashboardView').then(m => ({ default: m.DashboardView })));
 const AtendimentosView = lazy(() => import('./views/AtendimentosView').then(m => ({ default: m.AtendimentosView })));
@@ -265,16 +266,18 @@ export default function App() {
 
   const setAppThemeMode = useCallback<React.Dispatch<React.SetStateAction<AppThemeMode>>>((value) => {
     const next = typeof value === 'function' ? value(appThemeModeRef.current) : value;
+    const currentBrand = document.documentElement.style.getPropertyValue('--brand-color') || '#FFB020';
+    const currentPalette = document.documentElement.dataset.brandPalette;
     const doc = document as Document & { startViewTransition?: (cb: () => Promise<void> | void) => { ready: Promise<void> } };
     if (!doc.startViewTransition || !motionAllowed()) {
       commitThemeMode(next);
-      applyAppTheme(next, document.documentElement.style.getPropertyValue('--brand-color') || '#10B981');
+      applyAppTheme(next, currentBrand, currentPalette);
       return;
     }
     const o = lastOriginRef.current;
     const transition = doc.startViewTransition(() => {
       // Cores aplicadas direto no documento: custo mínimo, o novo tema aparece já no snapshot.
-      applyAppTheme(next, document.documentElement.style.getPropertyValue('--brand-color') || '#10B981');
+      applyAppTheme(next, currentBrand, currentPalette);
       commitThemeMode(next);
     });
     transition.ready.then(() => {
@@ -388,7 +391,7 @@ export default function App() {
   const publicOrgData = publicCloudData?.org || null;
 
   const [currentTab, setCurrentTab] = useState<TabType>(getAdminTabFromUrl);
-  const [settingsInitialTab, setSettingsInitialTab] = useState<'team' | 'services' | 'general'>('general');
+  const [settingsInitialTab, setSettingsInitialTab] = useState<'team' | 'services' | 'products' | 'general' | 'appearance' | 'users' | 'whatsapp'>('general');
   const [authEntry, setAuthEntry] = useState<'landing' | 'login' | 'register'>(() => {
     const hash = window.location.hash.toLowerCase();
     if (hash.includes('cadastro') || hash.includes('register')) return 'register';
@@ -422,6 +425,11 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: 'auto' });
     });
   }, [isClientRoute, isDirectoryRoute, isTvRoute]);
+  const [openFixedClientsTab, setOpenFixedClientsTab] = useState(false);
+  const navigateToFixedClients = useCallback(() => {
+    setOpenFixedClientsTab(true);
+    navigateToTab('clientes');
+  }, [navigateToTab]);
   const [showOnboarding, setShowOnboarding] = useState<boolean>(() => typeof window === 'undefined' ? false : localStorage.getItem('agendai_onboarding_dismissed') !== '1');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [showSyncModal, setShowSyncModal] = useState(false);
@@ -454,6 +462,9 @@ export default function App() {
   const broadcastChannelRef = useRef<BroadcastChannel | null>(null);
   const isInitialLoadDone = useRef(false);
   const lastCloudTimestamp = useRef<string>('');
+  const handleCloudSnapshotCommitted = useCallback((updatedAt: string) => {
+    if (updatedAt) lastCloudTimestamp.current = updatedAt;
+  }, []);
   const lastSavedCloudFingerprintRef = useRef<string>('');
   const lastSyncedCloudPayloadRef = useRef<CloudSyncPayload | null>(null);
   const isCloudHydratedRef = useRef(false);
@@ -640,17 +651,17 @@ export default function App() {
     // Landing e diretório são experiências da plataforma, com tema único para clientes.
     // Apenas a página de uma barbearia pode usar sua cor principal nos destaques.
     const themedOrg = isClientRoute ? publicOrgData : (isDirectoryRoute || !isLoggedIn ? null : org);
-    // A página pública respeita sempre a preferência de claro/escuro do aparelho.
-    const mode = (isClientRoute || !isLoggedIn) ? resolveSystemThemeMode() : appThemeMode;
-    applyAppTheme(mode, themedOrg?.primary_color || '#10B981', themedOrg?.theme_palette);
+    // A página pública de agendamento permanece clara para manter legibilidade.
+    const mode = isClientRoute ? 'light' : appThemeMode;
+    applyAppTheme(mode, themedOrg?.primary_color || '#FFB020', themedOrg?.theme_palette);
   }, [appThemeMode, org, publicOrgData, isClientRoute, isDirectoryRoute, isLoggedIn]);
 
   useEffect(() => {
     if (!isClientRoute || typeof window === 'undefined') return;
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const update = () => applyAppTheme(
-      media.matches ? 'dark' : 'light',
-      publicOrgData?.primary_color || '#10B981',
+      'light',
+      publicOrgData?.primary_color || '#FFB020',
       publicOrgData?.theme_palette,
     );
     media.addEventListener('change', update);
@@ -1567,7 +1578,7 @@ export default function App() {
 
   if (loaderDemo) {
     return (
-      <div className="min-h-screen bg-[#171717] flex items-center justify-center">
+      <div className="min-h-screen min-h-[100dvh] bg-[var(--app-bg-color,#0B0D13)] flex items-center justify-center">
         <BrandLoader size={150} />
       </div>
     );
@@ -1618,7 +1629,7 @@ export default function App() {
             </div>
             <div className="space-y-2">
               <p className="text-[11px] uppercase tracking-[0.35em] text-cyan-200 font-semibold">AgendAI</p>
-              <h3 className="text-xl font-black text-white">Barbearia não encontrada</h3>
+              <h3 className="text-xl font-black text-white">Estabelecimento não encontrado</h3>
               <p className="text-xs text-slate-400">O link de agendamento informado não foi localizado.</p>
             </div>
             <AgencyCredit centered compact className="pt-2 border-0" />
@@ -1681,7 +1692,7 @@ export default function App() {
     }
 
     return (
-      <div className="min-h-screen safe-screen bg-[#070B14] text-slate-100 font-sans p-4 sm:p-8 flex items-center justify-center">
+      <div className="min-h-screen min-h-[100dvh] safe-screen bg-[var(--app-bg-color,#0B0D13)] text-[var(--app-text-primary)] font-sans p-4 sm:p-8 flex items-center justify-center">
         <AuthView
           key={authEntry}
           onLogin={handleLogin}
@@ -1697,7 +1708,7 @@ export default function App() {
 
   if (currentTab === 'auth') {
     return (
-      <div className="min-h-screen safe-screen bg-[#070B14] text-slate-100 font-sans p-4 sm:p-8 flex items-center justify-center">
+      <div className="min-h-screen min-h-[100dvh] safe-screen bg-[var(--app-bg-color,#0B0D13)] text-[var(--app-text-primary)] font-sans p-4 sm:p-8 flex items-center justify-center">
         <AuthView onLogin={handleLogin} onRegister={handleRegister} savedOrganizations={savedOrgs} />
       </div>
     );
@@ -1705,28 +1716,28 @@ export default function App() {
 
   // 3. PAINEL ADMINISTRATIVO INTERNO DA BARBEARIA (APENAS PARA USUÁRIOS AUTENTICADOS)
   return (
-    <div className="admin-app-shell app-shell fixed inset-0 overflow-hidden bg-[#070B14] text-slate-100 font-sans flex flex-col md:flex-row">
+    <div className="admin-app-shell app-shell fixed inset-0 overflow-hidden bg-[var(--app-bg-color,#0B0D13)] text-[var(--app-text-primary)] font-sans flex flex-col md:flex-row">
       {/* TOAST DE NOVO AGENDAMENTO EM TEMPO REAL */}
       {toastNotification && (
         <div className="fixed safe-toast-top left-4 right-4 sm:left-auto sm:right-5 sm:w-96 z-50 animate-bounce-short">
-          <div className="app-notification-toast bg-gradient-to-r from-emerald-950 to-[#0B1120] border-2 border-emerald-500 rounded-3xl p-4 shadow-2xl shadow-emerald-500/20 text-white flex items-start justify-between gap-3">
+          <div className="app-notification-toast bg-[var(--app-surface-color)] border border-[var(--brand-color)] rounded-3xl p-4 shadow-xl flex items-start justify-between gap-3">
             <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
-                <Bell className="w-4 h-4 animate-pulse" />
+              <div className="w-9 h-9 rounded-xl bg-[var(--brand-color)] text-[var(--brand-contrast-color)] flex items-center justify-center shrink-0">
+                <Bell className="w-4 h-4 animate-pulse" strokeWidth={2.25} />
               </div>
               <div className="space-y-0.5">
-                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 bg-emerald-500/20 px-2 py-0.5 rounded-md border border-emerald-500/30">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[var(--brand-accent-text)] bg-[var(--brand-accent-soft)] px-2 py-0.5 rounded-md">
                   Novo Agendamento!
                 </span>
-                <h4 className="font-bold text-white text-xs leading-snug">
+                <h4 className="font-bold text-sm leading-snug">
                   {toastNotification.client_name} agendou
                 </h4>
-                <p className="text-[11px] text-slate-300">
-                  <strong className="text-emerald-400">{toastNotification.service_name}</strong> com {toastNotification.barber_name}
+                <p className="text-[11px] opacity-80">
+                  <strong>{toastNotification.service_name}</strong> com {toastNotification.barber_name}
                 </p>
-                <div className="flex items-center gap-2 text-[10px] text-slate-400 pt-0.5 font-mono">
+                <div className="flex items-center gap-2 text-[10px] opacity-75 pt-0.5 font-mono">
                   <span>{new Date((toastNotification.date || getLocalDateKey()) + 'T00:00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}</span>
-                  <span className="font-bold text-emerald-400">às {toastNotification.start_time}</span>
+                  <span className="font-bold text-[var(--brand-accent-text)]">às {toastNotification.start_time}</span>
                   <span>R$ {toastNotification.price.toFixed(2)}</span>
                 </div>
               </div>
@@ -1735,7 +1746,8 @@ export default function App() {
             <div className="flex flex-col items-end gap-1.5 shrink-0">
               <button
                 onClick={() => setToastNotification(null)}
-                className="text-slate-400 hover:text-white p-1"
+                className="opacity-65 hover:opacity-100 p-1"
+                aria-label="Fechar aviso"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -1744,7 +1756,7 @@ export default function App() {
                   navigateToTab('agenda');
                   setToastNotification(null);
                 }}
-                className="text-[10px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded-lg border border-emerald-500/20"
+                className="text-[10px] font-bold bg-[var(--brand-color)] text-[var(--brand-contrast-color)] px-2.5 py-1 rounded-lg"
               >
                 Ver
               </button>
@@ -1764,6 +1776,10 @@ export default function App() {
         pendingCount={pendingAppointmentsCount}
       />
 
+      <a href="#admin-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[300] focus:rounded-xl focus:bg-white focus:px-4 focus:py-3 focus:font-bold focus:text-slate-950">
+        Ir para o conteúdo principal
+      </a>
+
       {/* SIDEBAR PARA DESKTOP E MOBILE (GAVETA EXPANSÍVEL) */}
       <Sidebar
         currentTab={currentTab}
@@ -1776,7 +1792,7 @@ export default function App() {
       />
 
       {/* ÁREA PRINCIPAL: o topo fica fora da região rolável em todas as abas. */}
-      <main className="app-main min-h-0 flex-1 flex flex-col min-w-0 overflow-hidden bg-[#070B14]">
+      <main className="app-main min-h-0 flex-1 flex flex-col min-w-0 overflow-hidden bg-[var(--app-bg-color)]">
         <Header 
           org={org} 
           onOpenSidebar={() => setIsSidebarOpen(true)}
@@ -1791,12 +1807,13 @@ export default function App() {
           onMarkNotificationRead={handleMarkNotificationRead}
           onMarkAllNotificationsRead={handleMarkAllNotificationsRead}
           onNavigate={navigateToTab}
+          onNavigateToSettings={(tab) => { setSettingsInitialTab(tab); navigateToTab('ajustes'); }}
           assistantOpen={ownerAssistantOpen}
           onAssistantToggle={() => setOwnerAssistantOpen((open) => !open)}
         />
 
         {/* Apenas esta área rola. Assim o cabeçalho nunca sobe junto com a página. */}
-        <div ref={adminScrollRef} className="admin-scroll-content app-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain">
+        <div id="admin-content" ref={adminScrollRef} tabIndex={-1} className="admin-scroll-content app-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {/* Sincronização continua automática em segundo plano. O card de status foi ocultado. */}
           {syncStatusMsg.startsWith('⚠️') && (
             <div className="px-3 sm:px-6 md:px-8 max-w-[1600px] w-full mx-auto pt-3">
@@ -1836,7 +1853,7 @@ export default function App() {
           )}
 
           {/* CONTEÚDO DA ABA ATIVA */}
-          <div className="app-content p-3 sm:p-6 md:p-8 xl:p-10 max-w-[1600px] w-full mx-auto">
+          <div className="app-content p-3 sm:p-5 lg:p-6 xl:p-8 max-w-[1600px] w-full mx-auto">
             <Suspense fallback={<LoadingState />}>
               <MotionTabContent tabKey={currentTab}>
             {org && currentUser?.role !== 'barber' && <PlatformNotices key={`${org.id}:${getAuthToken() || ''}`} />}
@@ -1861,6 +1878,11 @@ export default function App() {
                 services={services}
                 barbers={barbers}
                 org={org}
+                clients={clients}
+                setClients={setClients}
+                recurringSchedules={recurringSchedules}
+                setRecurringSchedules={setRecurringSchedules}
+                onNavigateToFixedClients={navigateToFixedClients}
                 productSales={productSales}
                 onNavigateToAgenda={(appointmentId) => { if (appointmentId) setAgendaFocus(appointmentId); navigateToTab('agenda'); }}
                 onNavigateToServices={() => navigateToTab('ajustes')}
@@ -1876,6 +1898,9 @@ export default function App() {
                 org={org}
                 clients={clients}
                 setClients={setClients}
+                recurringSchedules={recurringSchedules}
+                setRecurringSchedules={setRecurringSchedules}
+                onNavigateToFixedClients={navigateToFixedClients}
                 onOpenCommand={handleOpenAppointmentCommand}
               />
             )}
@@ -1948,6 +1973,9 @@ export default function App() {
                 services={services}
                 recurringSchedules={recurringSchedules}
                 setRecurringSchedules={setRecurringSchedules}
+                openRecurringOnMount={openFixedClientsTab}
+                onRecurringOpened={() => setOpenFixedClientsTab(false)}
+                onCloudSnapshotCommitted={handleCloudSnapshotCommitted}
               />
             )}
 
@@ -1994,7 +2022,7 @@ export default function App() {
         permissions={currentUser?.permissions}
       />
 
-      <OwnerAssistant open={ownerAssistantOpen} onOpenChange={setOwnerAssistantOpen} onNavigate={navigateToTab} />
+      <OwnerAssistant org={org} open={ownerAssistantOpen} onOpenChange={setOwnerAssistantOpen} onNavigate={navigateToTab} />
 
       <PwaInstallBanner />
 
@@ -2014,7 +2042,7 @@ export default function App() {
 
             <div className="space-y-3 text-xs text-slate-300">
               <p>
-                Sua barbearia está sincronizada com a nuvem: <strong className="text-emerald-400">{org?.name}</strong> (<span className="font-mono">{org?.slug}</span>).
+                {getBusinessTerminology(org).definiteArticleCap} está {getBusinessTerminology(org).isSalon ? 'sincronizado' : 'sincronizada'} com a nuvem: <strong className="text-emerald-400">{org?.name}</strong> (<span className="font-mono">{org?.slug}</span>).
               </p>
 
               <div className="bg-[#0B1120] p-3.5 rounded-lg border border-slate-800 space-y-2">
@@ -2024,7 +2052,7 @@ export default function App() {
                 <ol className="list-decimal list-inside space-y-1.5 text-slate-300">
                   <li>No celular, acesse a página de login.</li>
                   <li>Digite o e-mail cadastrado e sua senha.</li>
-                  <li>O app carrega automaticamente todos os serviços, barbeiros e agendamentos!</li>
+                  <li>O app carrega automaticamente todos os serviços, {getBusinessTerminology(org).professionalPluralLower} e agendamentos!</li>
                 </ol>
               </div>
 

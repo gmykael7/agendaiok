@@ -20,10 +20,11 @@ export const normalizeClientPhone = (value?: string): string => {
 const normalizedName = (value?: string): string =>
   String(value || '').trim().toLowerCase();
 
-export const clientIdentityKey = (client: Pick<Client, 'name' | 'phone'>): string => {
+export const clientIdentityKey = (client: Pick<Client, 'name' | 'phone'> & { org_id?: string }): string => {
+  const tenant = String(client.org_id || 'legacy').trim().toLowerCase();
   const phone = normalizeClientPhone(client.phone);
-  if (phone) return `phone:${phone}`;
-  return `name:${normalizedName(client.name)}`;
+  if (phone) return `${tenant}:phone:${phone}`;
+  return `${tenant}:name:${normalizedName(client.name)}`;
 };
 
 /**
@@ -94,8 +95,10 @@ export const upsertClient = (clients: Client[], input: UpsertClientInput): Clien
   const base = dedupeClients(clients || []);
   const index = base.findIndex(client => {
     const existingPhone = normalizeClientPhone(client.phone);
+    const sameTenant = String(client.org_id || 'legacy') === String(input.org_id || 'legacy');
+    if (!sameTenant) return false;
     if (phoneKey) return existingPhone === phoneKey;
-    return !existingPhone && nameKey && normalizedName(client.name) === nameKey;
+    return !existingPhone && Boolean(nameKey) && normalizedName(client.name) === nameKey;
   });
 
   if (index >= 0) {
@@ -130,4 +133,34 @@ export const upsertClient = (clients: Client[], input: UpsertClientInput): Clien
   };
 
   return [newClient, ...base];
+};
+
+export const markClientAsFixed = (clients: Client[], input: Pick<UpsertClientInput, 'name' | 'phone' | 'org_id'>): Client[] => {
+  const name = String(input.name || '').trim();
+  const phone = String(input.phone || '').trim();
+  const phoneKey = normalizeClientPhone(phone);
+  const nameKey = normalizedName(name);
+  const tenant = String(input.org_id || 'legacy');
+  const index = (clients || []).findIndex(client => {
+    const sameTenant = !client.org_id || !input.org_id || String(client.org_id) === tenant;
+    if (!sameTenant) return false;
+    const clientPhone = normalizeClientPhone(client.phone);
+    return phoneKey
+      ? (clientPhone ? clientPhone === phoneKey : normalizedName(client.name) === nameKey)
+      : !clientPhone && normalizedName(client.name) === nameKey;
+  });
+
+  if (index >= 0) {
+    return clients.map((client, itemIndex) => itemIndex === index ? { ...client, fixed_client: true } : client);
+  }
+
+  return [{
+    id: `cli-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    org_id: input.org_id,
+    name,
+    phone: phone || 'Não informado',
+    total_visits: 0,
+    total_spent: 0,
+    fixed_client: true,
+  }, ...(clients || [])];
 };

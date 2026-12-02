@@ -1,18 +1,22 @@
+import { appConfirm, appToast } from "../components/common/ConfirmDialog";
 import { Modal } from "../components/common/Modal";
 import { SwipeCard } from '../components/common/SwipeCard';
 import { useClipboard } from '../hooks/useClipboard';
 import React, { useState, useMemo } from 'react';
 import { 
   ArrowRight, Plus, Scissors, CheckCircle, Clock, 
-  X, Phone, Calendar, User, DollarSign, Share2, Copy, Check, MessageSquare, QrCode, CreditCard, Banknote, AlertCircle, UserRoundCheck, Play, Sparkles, TrendingUp, UserX, CheckCheck, Sunrise, Sun, Moon
+  X, Phone, Calendar, User, DollarSign, Share2, Copy, Check, MessageSquare, QrCode, CreditCard, Banknote, AlertCircle, UserRoundCheck, Play, Sparkles, TrendingUp, UserX, CheckCheck, Sunrise, Sun, Moon, Star
 } from 'lucide-react';
-import { Appointment, Service, Barber, Organization, ProductSale } from '../types';
-import { getLocalDateKey, isBookableBusinessDateTime, timeToMinutes } from '../utils/scheduling';
+import { Appointment, Service, Barber, Organization, ProductSale, Client, RecurringSchedule } from '../types';
+import { markClientAsFixed, normalizeClientPhone } from '../utils/clients';
+import { getDefaultNextSlotTime, getLocalDateKey, isBookableBusinessDateTime, timeToMinutes } from '../utils/scheduling';
 import { getClientBookingUrl } from '../config/urls';
 import { appointmentStatusClasses, appointmentStatusLabel, blocksAppointmentSlot, isOpenAppointmentStatus } from '../utils/appointmentStatus';
 import { buildAppointmentWhatsAppUrl, WhatsAppAction } from '../utils/whatsapp';
 import { WhatsAppActionsModal } from '../components/common/WhatsAppActionsModal';
 import { AppTour } from '../components/common/AppTour';
+import { MakeRecurringModal } from '../components/recurring/MakeRecurringModal';
+import { getBusinessTerminology } from '../utils/businessType';
 
 interface DashboardViewProps {
   appointments: Appointment[];
@@ -20,6 +24,11 @@ interface DashboardViewProps {
   services: Service[];
   barbers: Barber[];
   org: Organization;
+  clients: Client[];
+  setClients: React.Dispatch<React.SetStateAction<Client[]>>;
+  recurringSchedules: RecurringSchedule[];
+  setRecurringSchedules: React.Dispatch<React.SetStateAction<RecurringSchedule[]>>;
+  onNavigateToFixedClients: () => void;
   productSales?: ProductSale[];
   onNavigateToAgenda: (appointmentId?: string) => void;
   onNavigateToServices: () => void;
@@ -58,10 +67,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   services,
   barbers,
   org,
+  clients,
+  setClients,
+  recurringSchedules,
+  setRecurringSchedules,
+  onNavigateToFixedClients,
   productSales = [],
   onNavigateToAgenda,
   onNavigateToServices,
 }) => {
+  const [recurringSeedAppointment, setRecurringSeedAppointment] = useState<Appointment | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [showTour, setShowTour] = useState(false);
   const [tourCompleted, setTourCompleted] = useState(() => typeof window !== 'undefined' && localStorage.getItem('agendai_tour_completed') === '1');
@@ -71,13 +86,37 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [modalError, setModalError] = useState('');
   const [whatsAppAppointment, setWhatsAppAppointment] = useState<Appointment | null>(null);
 
+  const todayStr = useMemo(() => getLocalDateKey(), []);
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [selectedBarberId, setSelectedBarberId] = useState(barbers[0]?.id || '');
-  const [startTime, setStartTime] = useState('14:00');
+  const [appointmentDate, setAppointmentDate] = useState(() => getLocalDateKey());
+  const [startTime, setStartTime] = useState(() => getDefaultNextSlotTime(org, todayStr));
 
-  const todayStr = useMemo(() => getLocalDateKey(), []);
+  const isAppointmentClientFixed = (appointment: Appointment) => {
+    const phone = normalizeClientPhone(appointment.client_phone);
+    const name = appointment.client_name.trim().toLocaleLowerCase('pt-BR');
+    return recurringSchedules.some(schedule => {
+      if (schedule.status !== 'ACTIVE' && schedule.status !== 'PAUSED') return false;
+      const schedulePhone = normalizeClientPhone(schedule.client_phone);
+      return phone && schedulePhone
+        ? phone === schedulePhone
+        : schedule.client_name.trim().toLocaleLowerCase('pt-BR') === name;
+    });
+  };
+
+  const markAppointmentClientFixed = (appointment: Appointment) => {
+    setRecurringSeedAppointment(appointment);
+  };
+
+  const hasRecurringSchedule = (appointment: Appointment) => recurringSchedules.some(schedule => {
+    if (schedule.status !== 'ACTIVE' && schedule.status !== 'PAUSED') return false;
+    const phone = normalizeClientPhone(appointment.client_phone);
+    return phone
+      ? normalizeClientPhone(schedule.client_phone) === phone
+      : schedule.client_name.trim().toLocaleLowerCase('pt-BR') === appointment.client_name.trim().toLocaleLowerCase('pt-BR');
+  });
 
   // Saudação de acordo com o horário atual
   const greeting = useMemo(() => {
@@ -145,13 +184,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     void copy(publicLink);
   };
 
-  const openNewAppointment = () => {
+  const openNewAppointment = async () => {
     if (services.length === 0 || barbers.length === 0) {
-      alert('Cadastre serviços e profissionais nos ajustes antes de iniciar um atendimento.');
+      const go = await appConfirm(
+        'Cadastre ao menos um serviço e um profissional antes de iniciar um atendimento. Deseja ir para Ajustes agora?',
+        { title: 'Configuração inicial pendente', confirmLabel: 'Ir para Serviços' },
+      );
+      if (go) onNavigateToServices();
       return;
     }
     setSelectedServiceIds(services[0] ? [services[0].id] : []);
     setSelectedBarberId(barbers[0]?.id || '');
+    setAppointmentDate(todayStr);
+    setStartTime(getDefaultNextSlotTime(org, todayStr));
     setModalError('');
     setShowModal(true);
   };
@@ -188,6 +233,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       a.id === completingApp.id ? { ...a, status: 'completed', payment_method: paymentMethod } : a
     ));
     setCompletingApp(null);
+    appToast('Atendimento concluído e registrado no caixa!');
   };
 
   const handleCreateAppointment = (e: React.FormEvent) => {
@@ -198,12 +244,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
     const brb = barbers.find(b => b.id === selectedBarberId) || barbers[0];
     if (!brb) {
-      alert('Cadastre ao menos um profissional nos ajustes.');
+      setModalError('Cadastre ao menos um profissional em Ajustes antes de agendar.');
       return;
     }
 
-    if (!isBookableBusinessDateTime(startTime, modalTotalDuration, todayStr, org)) {
-      setModalError(`O horário das ${startTime} está fora do expediente, no intervalo ou em um período bloqueado pela barbearia.`);
+    const targetDate = appointmentDate || todayStr;
+
+    if (!isBookableBusinessDateTime(startTime, modalTotalDuration, targetDate, org)) {
+      const term = getBusinessTerminology(org);
+      setModalError(`O horário das ${startTime} está fora do expediente, no intervalo ou em um período bloqueado ${term.prepositionPelaPelo}.`);
       return;
     }
 
@@ -212,12 +261,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       startTime,
       modalTotalDuration,
       brb.id,
-      todayStr,
+      targetDate,
       appointments
     );
 
     if (occupied) {
-      setModalError(`O horário das ${startTime} hoje já está ocupado ou colide com outro agendamento para ${brb.full_name}.`);
+      setModalError(`O horário das ${startTime} já está ocupado ou colide com outro agendamento para ${brb.full_name}.`);
       return;
     }
 
@@ -243,7 +292,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       start_time: startTime,
       price: modalTotalPrice,
       status: 'scheduled',
-      date: todayStr,
+      date: targetDate,
       created_at: new Date().toISOString(),
     };
 
@@ -252,116 +301,122 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     setClientPhone('');
     setSelectedServiceIds([]);
     setShowModal(false);
+    appToast(`Atendimento de ${created.client_name} agendado para ${created.start_time}!`);
   };
 
   const getAppointmentWhatsApp = (app: Appointment, action: WhatsAppAction) =>
     buildAppointmentWhatsAppUrl(org, app, action);
 
+  const term = getBusinessTerminology(org);
+
   return (
     <div className="app-view space-y-5 sm:space-y-7 xl:space-y-8 animate-fadeIn">
       {copyError && <p role="status" className="text-sm text-amber-500">{copyError}</p>}
-      {/* BANNER SUPERIOR DE BOAS-VINDAS */}
+      {/* BANNER SUPERIOR DE BOAS-VINDAS (60% superfície / 30% suporte) */}
       <div className="dashboard-welcome-panel rounded-[24px] p-4 sm:p-6 relative overflow-hidden">
         <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-3 sm:gap-4">
           <div className="space-y-1 min-w-0">
             <h2 className="text-lg sm:text-2xl font-bold tracking-tight flex items-center gap-2">
-              <greeting.Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-amber-500" /> {greeting.text}, {org.owner_name || org.name}!
+              <greeting.Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-[var(--brand-accent-text)]" strokeWidth={2.5} /> {greeting.text}, {org.owner_name || org.name}!
             </h2>
-            <p className="text-xs sm:text-sm font-medium leading-relaxed">{formattedDate} · Resumo da sua barbearia hoje.</p>
+            <p className="text-xs sm:text-sm font-medium leading-relaxed">{formattedDate} · Resumo {term.isSalon ? 'do seu salão' : 'da sua barbearia'} hoje.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button onClick={handleCopyPublicLink} className="inline-flex min-h-11 items-center gap-1.5 px-3 sm:px-3.5 rounded-xl text-xs font-semibold transition-all shrink-0 active:scale-95 shadow-sm" title="Copiar link de agendamento do cliente">
-              {copiedLink ? <Check className="w-3.5 h-3.5" /> : <Share2 className="w-3.5 h-3.5" />}
+            <button onClick={handleCopyPublicLink} className="inline-flex min-h-11 items-center gap-1.5 px-3 sm:px-3.5 rounded-[12px] text-xs font-semibold transition-all shrink-0 active:scale-95" title="Copiar link de agendamento do cliente">
+              <span className="icon-swap" aria-hidden="true">
+                <Check className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden={!copiedLink} />
+                <Share2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden={copiedLink} />
+              </span>
               {copiedLink ? 'Link copiado!' : 'Link Cliente'}
             </button>
-            <button onClick={() => onNavigateToAgenda()} className="inline-flex min-h-11 items-center gap-1.5 px-3 sm:px-3.5 rounded-xl text-xs font-semibold transition-all shrink-0 active:scale-95 shadow-sm">
-              <Calendar className="w-3.5 h-3.5" /> Ver agenda
+            <button onClick={() => onNavigateToAgenda()} className="inline-flex min-h-11 items-center gap-1.5 px-3 sm:px-3.5 rounded-[12px] text-xs font-semibold transition-all shrink-0 active:scale-95">
+              <Calendar className="w-3.5 h-3.5" strokeWidth={2} /> Ver agenda
             </button>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 mt-4 sm:mt-6">
-          <div className="dashboard-welcome-stat rounded-2xl p-3 sm:p-4">
+          <div className="dashboard-welcome-stat rounded-[12px] p-3 sm:p-4">
             <p className="text-[10px] sm:text-[11px] font-bold tracking-widest uppercase">Agendados hoje</p>
             <p className="text-2xl sm:text-3xl font-black mt-1">{todayScheduled.length}</p>
           </div>
-          <div className="dashboard-welcome-stat rounded-2xl p-3 sm:p-4">
+          <div className="dashboard-welcome-stat rounded-[12px] p-3 sm:p-4">
             <p className="text-[10px] sm:text-[11px] font-bold tracking-widest uppercase">Próximo cliente</p>
             {proximoCliente ? <p className="text-sm sm:text-base font-bold mt-1 truncate">{proximoCliente.date && proximoCliente.date !== todayStr ? `${proximoCliente.date.split('-').reverse().slice(0, 2).join('/')} · ` : ''}{proximoCliente.start_time} · {proximoCliente.client_name}</p> : <p className="text-sm sm:text-base font-bold mt-1">Agenda livre</p>}
           </div>
         </div>
       </div>
 
-      {!tourCompleted && <div className="agendai-feature-card border-y border-slate-800 py-4 sm:py-5">
+      {!tourCompleted && <div className="agendai-feature-card border-y border-[var(--app-border-color)] py-4 sm:py-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-xl">
-            <span className="inline-flex items-center gap-2 text-xs font-semibold text-amber-300"><Sparkles className="h-3.5 w-3.5" /> Tour do painel</span>
-            <h3 className="mt-1 text-base font-bold text-white sm:text-lg">Conheça sua operação em poucos passos</h3>
-            <p className="mt-1 text-sm leading-relaxed text-slate-400">Agenda, equipe, serviços, atendimentos e resultados.</p>
+            <span className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--brand-accent-text)]"><Sparkles className="h-3.5 w-3.5" strokeWidth={2.25} /> Tour do painel</span>
+            <h3 className="mt-1 text-base font-bold text-[var(--app-text-primary)] sm:text-lg">Conheça sua operação em poucos passos</h3>
+            <p className="mt-1 text-sm leading-relaxed text-[var(--app-text-muted)]">Agenda, equipe, serviços, atendimentos e resultados.</p>
           </div>
-          <button type="button" onClick={() => setShowTour(true)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-700 px-4 text-sm font-semibold text-white transition-colors hover:bg-slate-800">Abrir tour <ArrowRight className="h-4 w-4" /></button>
+          <button type="button" onClick={() => setShowTour(true)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-[12px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] px-4 text-sm font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-support-soft)]">Abrir tour <ArrowRight className="h-4 w-4" strokeWidth={2.25} /></button>
         </div>
       </div>}
 
-      {/* CARDS DE MÉTRICAS PRINCIPAIS (RESPONSIVOS NO CELULAR) */}
+      {/* CARDS DE MÉTRICAS PRINCIPAIS (60% superfície calma, 30% hierarquia limpa) */}
       <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 xl:gap-5">
         {/* TOTAL EM CAIXA (HOJE) */}
-        <div className="dashboard-metric-card stagger-item min-w-0 rounded-xl border border-slate-800 bg-[#0d1728] p-4 sm:p-5 xl:p-6">
-          <p className="text-[10px] sm:text-xs font-medium tracking-wider uppercase text-slate-400 truncate">
+        <div className="dashboard-metric-card stagger-item min-w-0 rounded-[18px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] p-4 sm:p-5 xl:p-6">
+          <p className="text-[10px] sm:text-xs font-medium tracking-wider uppercase text-[var(--app-text-muted)] truncate">
             FATURAMENTO HOJE
           </p>
-          <p className="text-xl sm:text-3xl xl:text-4xl font-semibold text-emerald-400 font-mono mt-1 sm:mt-2 tracking-tight tabular-nums">
+          <p className="text-xl sm:text-3xl xl:text-4xl font-semibold text-[var(--app-text-primary)] font-mono mt-1 sm:mt-2 tracking-tight tabular-nums">
             R$ {totalEmCaixaHoje.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
           </p>
-          <p className="text-[9px] sm:text-[10px] text-slate-500 mt-1 hidden sm:block truncate">
+          <p className="text-[9px] sm:text-[10px] text-[var(--app-text-muted)] mt-1 hidden sm:block truncate">
             {todayCompleted.length} serviços • {todayProductSales.length} produtos
           </p>
         </div>
 
-        {/* TICKET MÉDIO HOJE (AO LADO DE FATURAMENTO HOJE) */}
-        <div className="dashboard-metric-card stagger-item min-w-0 rounded-xl border border-slate-800 bg-[#0d1728] p-4 sm:p-5 xl:p-6" style={{ animationDelay: '30ms' }}>
-          <p className="text-[10px] sm:text-xs font-medium tracking-wider uppercase text-slate-400 truncate flex items-center justify-between">
+        {/* TICKET MÉDIO HOJE */}
+        <div className="dashboard-metric-card stagger-item min-w-0 rounded-[18px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] p-4 sm:p-5 xl:p-6" style={{ animationDelay: '30ms' }}>
+          <p className="text-[10px] sm:text-xs font-medium tracking-wider uppercase text-[var(--app-text-muted)] truncate flex items-center justify-between">
             <span>TICKET MÉDIO</span>
-            <TrendingUp className="w-3.5 h-3.5 text-cyan-400 shrink-0 hidden sm:inline" />
+            <TrendingUp className="w-3.5 h-3.5 text-[var(--app-text-muted)] shrink-0 hidden sm:inline" strokeWidth={2} />
           </p>
-          <p className="text-xl sm:text-3xl xl:text-4xl font-semibold text-cyan-300 font-mono mt-1 sm:mt-2 tracking-tight tabular-nums">
+          <p className="text-xl sm:text-3xl xl:text-4xl font-semibold text-[var(--app-text-primary)] font-mono mt-1 sm:mt-2 tracking-tight tabular-nums">
             R$ {ticketMedioHoje.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
           </p>
-          <p className="text-[9px] sm:text-[10px] text-slate-500 mt-1 hidden sm:block truncate">
+          <p className="text-[9px] sm:text-[10px] text-[var(--app-text-muted)] mt-1 hidden sm:block truncate">
             {totalVendasConcluidasHoje > 0 ? `Média por atendimento` : 'Sem vendas hoje'}
           </p>
         </div>
 
         {/* ATENDIMENTOS DO DIA */}
-        <div className="dashboard-metric-card stagger-item min-w-0 rounded-xl border border-slate-800 bg-[#0d1728] p-4 sm:p-5 xl:p-6" style={{ animationDelay: '60ms' }}>
-          <p className="text-[10px] sm:text-xs font-medium tracking-wider uppercase text-slate-400 truncate">
+        <div className="dashboard-metric-card stagger-item min-w-0 rounded-[18px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] p-4 sm:p-5 xl:p-6" style={{ animationDelay: '60ms' }}>
+          <p className="text-[10px] sm:text-xs font-medium tracking-wider uppercase text-[var(--app-text-muted)] truncate">
             <span className="sm:hidden">ATENDIMENTOS</span>
             <span className="hidden sm:inline">ATENDIMENTOS DO DIA</span>
           </p>
-          <p className="text-xl sm:text-3xl xl:text-4xl font-semibold text-white font-mono mt-1 sm:mt-2 tracking-tight">
+          <p className="text-xl sm:text-3xl xl:text-4xl font-semibold text-[var(--app-text-primary)] font-mono mt-1 sm:mt-2 tracking-tight">
             {todayAppointments.length}
           </p>
-          <p className="text-[9px] sm:text-[10px] text-slate-500 mt-1 hidden sm:block truncate">
+          <p className="text-[9px] sm:text-[10px] text-[var(--app-text-muted)] mt-1 hidden sm:block truncate">
             {todayScheduled.length} agendados • {todayCompleted.length} concl.
           </p>
         </div>
 
         {/* TOTAL AGENDAMENTOS PENDENTES */}
-        <div className="dashboard-metric-card stagger-item min-w-0 rounded-xl border border-slate-800 bg-[#0d1728] p-4 sm:p-5 xl:p-6" style={{ animationDelay: '90ms' }}>
-          <p className="text-[10px] sm:text-xs font-medium tracking-wider uppercase text-slate-400 truncate">
+        <div className="dashboard-metric-card stagger-item min-w-0 rounded-[18px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] p-4 sm:p-5 xl:p-6" style={{ animationDelay: '90ms' }}>
+          <p className="text-[10px] sm:text-xs font-medium tracking-wider uppercase text-[var(--app-text-muted)] truncate">
             EM ABERTO
           </p>
-          <p className="text-xl sm:text-3xl xl:text-4xl font-semibold text-amber-400 font-mono mt-1 sm:mt-2 tracking-tight">
+          <p className="text-xl sm:text-3xl xl:text-4xl font-semibold text-[var(--brand-accent-text)] font-mono mt-1 sm:mt-2 tracking-tight">
             {allScheduled.length}
           </p>
-          <p className="text-[9px] sm:text-[10px] text-slate-500 mt-1 hidden sm:block truncate">agendamentos futuros</p>
+          <p className="text-[9px] sm:text-[10px] text-[var(--app-text-muted)] mt-1 hidden sm:block truncate">agendamentos futuros</p>
         </div>
       </div>
 
       {/* SEÇÃO: ATENDIMENTOS DA BARBEARIA */}
       <div className="space-y-3.5 pt-1">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-3">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--app-border-color)] pb-3">
           <div>
-            <h3 className="text-base sm:text-xl font-bold text-white tracking-tight">
+            <h3 className="text-base sm:text-xl font-bold text-[var(--app-text-primary)] tracking-tight">
               Atendimentos Recentes
             </h3>
           </div>
@@ -369,23 +424,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={openNewAppointment}
-              className="min-h-11 px-3 sm:px-4 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs sm:text-sm flex items-center gap-2 transition-all shadow-md shadow-emerald-500/15 active:scale-95 whitespace-nowrap"
+              className="min-h-11 px-3.5 sm:px-4 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] font-bold rounded-[12px] text-xs sm:text-sm flex items-center gap-2 transition-all active:scale-95 whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4" strokeWidth={2.5} />
               <span>Novo atendimento</span>
             </button>
           </div>
         </div>
 
         {/* LISTA DE ATENDIMENTOS */}
-        <div className="rounded-3xl">
+        <div className="rounded-[24px]">
           {appointments.length === 0 ? (
-            <div className="bg-[#121B2E] rounded-3xl shadow-[0_8px_30px_rgba(0,0,0,0.10)] p-8 sm:p-12 text-center max-w-md mx-auto space-y-3">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center mx-auto">
-                <Calendar className="w-6 h-6" />
+            <div className="bg-[var(--app-surface-color)] border border-[var(--app-border-color)] rounded-[24px] p-8 sm:p-12 text-center max-w-md mx-auto space-y-3">
+              <div className="w-12 h-12 rounded-[14px] bg-[var(--app-support-soft)] text-[var(--app-text-primary)] flex items-center justify-center mx-auto">
+                <Calendar className="w-6 h-6" strokeWidth={2} />
               </div>
-              <h4 className="font-bold text-white text-base">Nenhum atendimento registrado</h4>
-              <p className="text-xs text-slate-400">
+              <h4 className="font-bold text-[var(--app-text-primary)] text-base">Nenhum atendimento registrado</h4>
+              <p className="text-xs text-[var(--app-text-muted)]">
                 Compartilhe o seu link público com os clientes ou lance um novo atendimento.
               </p>
             </div>
@@ -403,48 +458,48 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <div 
                     key={app.id}
                     style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
-                    className="stagger-item appointment-person-card bg-[#121B2E] rounded-2xl sm:rounded-3xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all hover:shadow-[0_12px_36px_rgba(0,0,0,0.14)] space-y-2 sm:space-y-0"
+                    className="stagger-item appointment-person-card bg-[var(--app-surface-color)] border border-[var(--app-border-color)] rounded-[20px] p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6 transition-all space-y-2 sm:space-y-0"
                   >
                     <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0 flex-1">
                       <div className="w-14 sm:w-16 text-center shrink-0 space-y-1">
-                        <span className="text-base sm:text-xl font-bold text-emerald-400 font-mono block leading-tight">{app.start_time}</span>
-                        <span className={`block w-full text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-lg leading-tight ${
-                          isToday ? 'bg-emerald-500/15 text-emerald-300' : 'bg-slate-800 text-slate-300'
+                        <span className="text-base sm:text-xl font-bold text-[var(--app-text-primary)] font-mono block leading-tight">{app.start_time}</span>
+                        <span className={`block w-full text-[10px] sm:text-[11px] font-bold px-2 py-0.5 rounded-[8px] leading-tight ${
+                          isToday ? 'bg-[var(--app-support-surface)] text-[var(--app-support-ink)]' : 'bg-[var(--app-support-soft)] text-[var(--app-text-muted)]'
                         }`}>
                           {formattedDateBadge}
                         </span>
                       </div>
                       <div className="space-y-1.5 flex-1 min-w-0">
-                        <h4 className="font-bold text-white text-sm sm:text-base leading-snug truncate">{app.client_name}</h4>
+                        <h4 className="font-bold text-[var(--app-text-primary)] text-sm sm:text-base leading-snug truncate">{app.client_name}</h4>
 
                         {/* LISTA DE SERVIÇOS DO ATENDIMENTO */}
                         <div className="flex flex-wrap items-center gap-1.5">
                           {app.services && app.services.length > 0 ? (
                             app.services.map((srv, idx) => (
-                              <span key={idx} className="text-[11px] bg-emerald-500/10 text-emerald-300 px-2.5 py-0.5 rounded-lg font-medium">
+                              <span key={idx} className="text-[11px] bg-[var(--app-support-soft)] border border-[var(--app-border-color)] text-[var(--app-text-primary)] px-2.5 py-0.5 rounded-[8px] font-medium">
                                 {srv.name}
                               </span>
                             ))
                           ) : (
-                            <span className="text-[11px] bg-emerald-500/10 text-emerald-300 px-2.5 py-0.5 rounded-lg font-medium">
+                            <span className="text-[11px] bg-[var(--app-support-soft)] border border-[var(--app-border-color)] text-[var(--app-text-primary)] px-2.5 py-0.5 rounded-[8px] font-medium">
                               {app.service_name}
                             </span>
                           )}
-                          <span className="text-xs text-white font-bold font-mono ml-1">
+                          <span className="text-xs text-[var(--app-text-primary)] font-bold font-mono ml-1">
                             R$ {app.price.toFixed(2)}
                           </span>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] text-slate-400 pt-0.5">
-                          <span>Barbeiro: <strong className="text-slate-200">{app.barber_name}</strong></span>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] sm:text-[11px] text-[var(--app-text-muted)] pt-0.5">
+                          <span>{term.professionalSingular}: <strong className="text-[var(--app-text-primary)]">{app.barber_name}</strong></span>
                           {app.client_phone && app.client_phone !== 'Não informado' && (
                             <button
                               type="button"
                               onClick={() => setWhatsAppAppointment(app)}
-                              className="text-emerald-400 hover:text-emerald-300 flex items-center gap-1 bg-emerald-500/10 hover:bg-emerald-500/15 px-2.5 py-0.5 rounded-lg text-[10px] font-medium transition-colors"
+                              className="text-[var(--app-text-primary)] hover:opacity-80 flex items-center gap-1 bg-[var(--app-support-soft)] border border-[var(--app-border-color)] px-2.5 py-0.5 rounded-[8px] text-[10px] font-medium transition-colors"
                               title="Ações pelo WhatsApp"
                             >
-                              <MessageSquare className="w-2.5 h-2.5 sm:w-3 sm:h-3" />
+                              <MessageSquare className="w-2.5 h-2.5 sm:w-3 sm:h-3" strokeWidth={2} />
                               WhatsApp
                             </button>
                           )}
@@ -452,7 +507,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-800/40 w-full md:w-auto">
+                    <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-[var(--app-border-color)] w-full md:w-auto">
+                      {!hasRecurringSchedule(app) && (
+                        <button
+                          type="button"
+                          onClick={() => markAppointmentClientFixed(app)}
+                          className="min-h-11 inline-flex items-center justify-center gap-1.5 rounded-[10px] border border-[var(--app-border-color)] bg-[var(--app-surface-dark)] px-3 text-[11px] font-bold text-[var(--app-text-primary)] hover:bg-[var(--app-support-soft)] transition-colors active:scale-95"
+                          title="Configurar dia, horário e frequência fixos"
+                        ><Star className="h-3.5 w-3.5 text-[var(--brand-accent-text)]" strokeWidth={2.25} />{isAppointmentClientFixed(app) ? 'Configurar horários' : 'Tornar fixo'}</button>
+                      )}
                       <span className={`px-2.5 py-0.5 rounded-full text-[10px] sm:text-xs font-semibold shrink-0 ${appointmentStatusClasses(app.status)}`}>
                         {appointmentStatusLabel(app.status)}
                       </span>
@@ -462,20 +525,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           {(app.status === 'scheduled' || app.status === 'confirmed') && (
                             <button
                               onClick={() => setAppointments(prev => prev.map(a => a.id === app.id ? { ...a, status: 'arrived' } : a))}
-                              className="min-h-11 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors active:scale-95"
-                            ><UserRoundCheck className="w-3.5 h-3.5" /> Chegou</button>
+                              className="min-h-11 px-3 bg-[var(--app-support-soft)] hover:brightness-95 border border-[var(--app-border-color)] text-[var(--app-text-primary)] rounded-[10px] text-xs font-semibold flex items-center gap-1.5 transition-colors active:scale-95"
+                            ><UserRoundCheck className="w-3.5 h-3.5" strokeWidth={2.25} /> Chegou</button>
                           )}
                           {app.status === 'arrived' && (
                             <button
                               onClick={() => setAppointments(prev => prev.map(a => a.id === app.id ? { ...a, status: 'in_progress' } : a))}
-                              className="min-h-11 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors active:scale-95"
-                            ><Play className="w-3.5 h-3.5" /> Iniciar</button>
+                              className="min-h-11 px-3 bg-[var(--app-support-soft)] hover:brightness-95 border border-[var(--app-border-color)] text-[var(--app-text-primary)] rounded-[10px] text-xs font-semibold flex items-center gap-1.5 transition-colors active:scale-95"
+                            ><Play className="w-3.5 h-3.5" strokeWidth={2.25} /> Iniciar</button>
                           )}
                           {app.status === 'in_progress' && (
                             <button
                               onClick={() => setCompletingApp(app)}
-                              className="px-3.5 py-1.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-[11px] transition-all flex items-center gap-1.5 active:scale-95 shadow-md shadow-emerald-500/15"
-                            ><CheckCircle className="w-3.5 h-3.5" /> Finalizar</button>
+                              className="min-h-11 px-3.5 py-1.5 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] font-bold rounded-[10px] text-[11px] transition-all flex items-center gap-1.5 active:scale-95"
+                            ><CheckCircle className="w-3.5 h-3.5" strokeWidth={2.5} /> Finalizar</button>
                           )}
                         </div>
                       )}
@@ -548,7 +611,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <label className="block text-xs font-semibold text-slate-300 mb-2">
                   Forma de Pagamento
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Forma de Pagamento">
                   {[
                     { id: 'pix', label: 'Pix', icon: QrCode },
                     { id: 'credit', label: 'Cartão Crédito', icon: CreditCard },
@@ -556,19 +619,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     { id: 'cash', label: 'Dinheiro', icon: Banknote },
                   ].map((m) => {
                     const Icon = m.icon;
+                    const active = paymentMethod === m.id;
                     return (
                       <button
                         key={m.id}
                         type="button"
+                        role="radio"
+                        aria-checked={active}
                         onClick={() => setPaymentMethod(m.id as any)}
-                        className={`p-2.5 rounded-xl text-xs font-semibold border flex items-center gap-2 transition-all ${
-                          paymentMethod === m.id
-                            ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40 shadow-sm'
-                            : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                        className={`p-2.5 rounded-[12px] text-xs font-semibold border flex items-center gap-2 transition-all ${
+                          active
+                            ? 'bg-[var(--brand-accent-soft)] text-[var(--app-text-primary)] border-[var(--brand-color)]'
+                            : 'bg-[var(--app-surface-dark)] text-[var(--app-text-muted)] border-[var(--app-border-color)] hover:text-[var(--app-text-primary)]'
                         }`}
                       >
-                        <Icon className="w-4 h-4" />
-                        {m.label}
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                            active
+                              ? 'border-[var(--brand-color)] bg-[var(--brand-color)]'
+                              : 'border-[var(--app-border-strong)] bg-transparent'
+                          }`}
+                        >
+                          {active && <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand-contrast-color)]" />}
+                        </span>
+                        <Icon className="w-4 h-4 shrink-0" strokeWidth={2} />
+                        <span>{m.label}</span>
                       </button>
                     );
                   })}
@@ -576,11 +652,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            <div className="modal-static-footer p-4 sm:p-5 border-t border-slate-800 bg-slate-900">
+            <div className="modal-static-footer flex justify-end gap-2 p-4 sm:p-5 border-t border-slate-800 bg-slate-900">
+              <button
+                type="button"
+                onClick={() => setCompletingApp(null)}
+                className="min-h-11 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Cancelar
+              </button>
               <button
                 type="button"
                 onClick={handleFinishAppointment}
-                className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-lg shadow-emerald-500/10 active:scale-98"
+                className="min-h-11 flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-lg shadow-emerald-500/10 active:scale-98"
               >
                 Confirmar e Concluir
               </button>
@@ -642,6 +725,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   />
                 </div>
 
+                <div>
+                  <label htmlFor="dashboard-field-date" className="block text-xs font-semibold text-slate-300 mb-1">
+                    Data *
+                  </label>
+                  <input id="dashboard-field-date"
+                    type="date"
+                    required
+                    value={appointmentDate}
+                    onChange={(e) => setAppointmentDate(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none font-mono"
+                  />
+                </div>
+
                 {/* SELEÇÃO DE MÚLTIPLOS SERVIÇOS */}
                 <div>
                   <div className="flex justify-between items-center mb-1.5">
@@ -655,29 +751,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     )}
                   </div>
 
-                  <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1" role="group" aria-label="Selecionar serviços">
                     {services.map((s) => {
                       const isChecked = selectedServiceIds.includes(s.id);
                       return (
-                        <button type="button" aria-pressed={isChecked}
+                        <button type="button" role="checkbox" aria-checked={isChecked}
                           key={s.id}
                           onClick={() => toggleServiceSelection(s.id)}
-                          className={`w-full text-left gap-2 p-2.5 rounded-xl border text-xs cursor-pointer flex items-center justify-between transition-all ${
+                          className={`w-full text-left gap-2 p-2.5 rounded-[12px] border text-xs cursor-pointer flex items-center justify-between transition-all ${
                             isChecked
-                              ? 'bg-emerald-950/30 border-emerald-500/60 text-white'
-                              : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                              ? 'bg-[var(--brand-accent-soft)] border-[var(--brand-color)] text-[var(--app-text-primary)]'
+                              : 'bg-[var(--app-surface-dark)] border-[var(--app-border-color)] text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
                           }`}
                         >
                           <span className="flex min-w-0 items-center gap-2">
-                            <span aria-hidden="true" className={`shrink-0 w-4 h-4 rounded flex items-center justify-center border ${
-                              isChecked ? 'bg-emerald-500 border-emerald-400 text-slate-950' : 'border-slate-700 bg-slate-900 text-transparent'
+                            <span aria-hidden="true" className={`shrink-0 w-4 h-4 rounded-[4px] flex items-center justify-center border transition-colors ${
+                              isChecked ? 'bg-[var(--brand-color)] border-[var(--brand-color)] text-[var(--brand-contrast-color)]' : 'border-[var(--app-border-strong)] bg-transparent text-transparent'
                             }`}>
-                              <Check className="w-3 h-3 stroke-[3]" />
+                              <Check className="w-3 h-3" strokeWidth={3} />
                             </span>
                             <span className="font-semibold">{s.name}</span>
-                            <span className="shrink-0 text-[10px] text-slate-400">({s.duration_minutes}m)</span>
+                            <span className="shrink-0 text-[10px] opacity-70">({s.duration_minutes}m)</span>
                           </span>
-                          <span className="shrink-0 whitespace-nowrap font-mono font-bold text-emerald-400">R$ {s.price.toFixed(2)}</span>
+                          <span className="shrink-0 whitespace-nowrap font-mono font-bold text-[var(--app-text-primary)]">R$ {s.price.toFixed(2)}</span>
                         </button>
                       );
                     })}
@@ -687,7 +783,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label htmlFor="dashboard-field-3" className="block text-xs font-semibold text-slate-300 mb-1">
-                      Barbeiro *
+                      {term.professionalSingular} *
                     </label>
                     <select id="dashboard-field-3"
                       value={selectedBarberId}
@@ -736,6 +832,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </form>
           </div>
         </Modal>
+      )}
+
+      {recurringSeedAppointment && (
+        <MakeRecurringModal
+          appointment={recurringSeedAppointment}
+          org={org}
+          barbers={barbers}
+          services={services}
+          recurringSchedules={recurringSchedules}
+          setRecurringSchedules={setRecurringSchedules}
+          appointments={appointments}
+          onClose={() => setRecurringSeedAppointment(null)}
+          onSuccess={(schedule) => {
+            setClients(current => markClientAsFixed(current, { name: schedule.client_name, phone: schedule.client_phone, org_id: org.id }));
+            onNavigateToFixedClients();
+          }}
+        />
       )}
     </div>
   );

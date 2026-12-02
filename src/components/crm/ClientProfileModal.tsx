@@ -6,10 +6,12 @@ import {
 } from 'lucide-react';
 import { Client, Appointment, Organization } from '../../types';
 import { Modal } from '../common/Modal';
+import { appToast } from '../common/ConfirmDialog';
 import { getClientCrmStats, getBirthdayStatus } from '../../utils/clientCrm';
 import { normalizeClientPhone } from '../../utils/clients';
 import { buildClientWhatsAppUrl } from '../../utils/whatsapp';
 import { appointmentStatusClasses, appointmentStatusLabel } from '../../utils/appointmentStatus';
+import { getBusinessTerminology } from '../../utils/businessType';
 
 interface ClientProfileModalProps {
   client: Client;
@@ -26,6 +28,7 @@ export const ClientProfileModal: React.FC<ClientProfileModalProps> = ({
   onClose,
   onUpdateClient,
 }) => {
+  const term = getBusinessTerminology(org);
   const [haircutNotes, setHaircutNotes] = useState(client.haircut_notes || '');
   const [birthDate, setBirthDate] = useState(client.birth_date || '');
   const [preferences, setPreferences] = useState(client.preferences || '');
@@ -52,6 +55,7 @@ export const ClientProfileModal: React.FC<ClientProfileModalProps> = ({
     };
     onUpdateClient(updated);
     setSaveSuccess(true);
+    appToast('Ficha do cliente salva com sucesso!');
     setTimeout(() => setSaveSuccess(false), 3000);
   };
 
@@ -63,7 +67,7 @@ export const ClientProfileModal: React.FC<ClientProfileModalProps> = ({
         {/* CABEÇALHO */}
         <div className="modal-static-header flex justify-between items-center border-b border-slate-800 p-4 sm:p-5 bg-slate-900 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 text-slate-950 font-black flex items-center justify-center text-sm sm:text-base shrink-0 shadow-lg shadow-emerald-500/20">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-[12px] bg-[var(--brand-color)] text-[var(--brand-contrast-color)] font-black flex items-center justify-center text-sm sm:text-base shrink-0">
               {client.name.slice(0, 2).toUpperCase()}
             </div>
             <div className="min-w-0">
@@ -102,11 +106,12 @@ export const ClientProfileModal: React.FC<ClientProfileModalProps> = ({
             </div>
           </div>
           <button
+            type="button"
             aria-label="Fechar ficha do cliente"
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition-colors shrink-0"
+            className="text-slate-400 hover:text-white p-2 rounded-xl hover:bg-slate-800 transition-colors shrink-0 min-w-[44px] min-h-[44px] inline-flex items-center justify-center"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" strokeWidth={2} />
           </button>
         </div>
 
@@ -147,25 +152,25 @@ export const ClientProfileModal: React.FC<ClientProfileModalProps> = ({
 
           {/* FORMULÁRIO COM FICHA TÉCNICA E PREFERÊNCIAS */}
           <form id="client-profile-form" onSubmit={handleSave} className="space-y-4">
-            <div className="client-profile-haircut-card bg-gradient-to-br from-amber-500/10 via-slate-950 to-slate-900 border border-amber-500/30 rounded-2xl p-4 sm:p-5 shadow-lg shadow-amber-500/5">
+            <div className="client-profile-haircut-card bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] rounded-[20px] p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2 mb-2.5">
                 <label className="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
                   <Scissors className="w-4 h-4 text-amber-400 shrink-0" />
                   <span>Ficha Técnica do Corte & Estilo</span>
                 </label>
                 <span className="text-[10px] text-amber-300/80 uppercase font-semibold tracking-wider">
-                  Visível para o barbeiro
+                  Visível para o {term.professionalSingularLower}
                 </span>
               </div>
               <textarea
                 rows={3}
                 value={haircutNotes}
                 onChange={(e) => setHaircutNotes(e.target.value)}
-                placeholder="Ex: Degradê navalhado médio pente 1.5 na lateral, tesoura no topo preservando o comprimento, barba alinhada com navalha e óleo..."
+                placeholder={term.isSalon ? 'Ex: Coloração tom 7.1 raiz a cada 30 dias, corte em camadas, prefere escova modelada...' : 'Ex: Degradê navalhado médio pente 1.5 na lateral, tesoura no topo preservando o comprimento, barba alinhada com navalha e óleo...'}
                 className="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl p-3 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none focus:ring-1 focus:ring-amber-400 transition-all leading-relaxed"
               />
               <p className="text-[10px] text-slate-400 mt-1.5">
-                O profissional que atender este cliente verá essa fórmula imediatamente na cadeira.
+                O {term.professionalSingularLower} que atender este cliente verá essa fórmula imediatamente no atendimento.
               </p>
             </div>
 
@@ -194,11 +199,25 @@ export const ClientProfileModal: React.FC<ClientProfileModalProps> = ({
                   type="text"
                   value={preferences}
                   onChange={(e) => setPreferences(e.target.value)}
-                  placeholder="Ex: Café sem açúcar, corte silencioso"
+                  placeholder={term.isSalon ? 'Ex: Café sem açúcar, água com gás' : 'Ex: Café sem açúcar, corte silencioso'}
                   className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none"
                 />
-                <span className="text-[10px] text-slate-500 block">Personalize a experiência do cliente no salão.</span>
+                <span className="text-[10px] text-slate-500 block">Personalize a experiência do cliente {term.prepositionNaNo}.</span>
               </div>
+            </div>
+
+            <div className="client-profile-input-card bg-[#0B1120] p-3.5 rounded-2xl border border-slate-800 space-y-1.5">
+              <label htmlFor="client-profile-general-notes" className="text-xs font-semibold text-slate-300 block">
+                Observações internas da equipe
+              </label>
+              <textarea
+                id="client-profile-general-notes"
+                rows={2}
+                value={generalNotes}
+                onChange={(e) => setGeneralNotes(e.target.value)}
+                placeholder="Ex: Costuma chegar no fim da tarde, prefere confirmação pelo WhatsApp..."
+                className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none resize-y"
+              />
             </div>
           </form>
 
@@ -235,7 +254,7 @@ export const ClientProfileModal: React.FC<ClientProfileModalProps> = ({
                       <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-2">
                         <span>{app.date ? app.date.split('-').reverse().join('/') : 'Data n/d'} às {app.start_time}</span>
                         <span>•</span>
-                        <span>Barbeiro: <strong className="text-slate-300">{app.barber_name}</strong></span>
+                        <span>{term.professionalSingular}: <strong className="text-slate-300">{app.barber_name}</strong></span>
                       </p>
                     </div>
 
@@ -266,7 +285,7 @@ export const ClientProfileModal: React.FC<ClientProfileModalProps> = ({
               </span>
             ) : (
               <span className="text-[11px] text-slate-400">
-                Salvo no CRM da barbearia.
+                Salvo no CRM {term.prepositionDaDo}.
               </span>
             )}
           </div>

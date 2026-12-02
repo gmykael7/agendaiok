@@ -143,7 +143,8 @@ export function PlatformNotices() {
   const unread = notices.filter(n => !n.read_at);
   const visible = showRead ? notices : unread;
 
-  if (!notices.length && !error) return null;
+  // A caixa só existe enquanto houver mensagem nova não lida.
+  if (!unread.length) return null;
 
   return (
     <section 

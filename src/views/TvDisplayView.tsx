@@ -459,7 +459,7 @@ export const TvDisplayView: React.FC<TvDisplayViewProps> = ({ slug }) => {
   }, []);
 
   useEffect(() => {
-    applyAppTheme('dark', payload?.org?.primary_color || '#10B981');
+    applyAppTheme('dark', payload?.org?.primary_color || '#FFB020', payload?.org?.theme_palette);
   }, [payload]);
 
   const activeAppointments = useMemo(() => {
@@ -658,7 +658,7 @@ export const TvDisplayView: React.FC<TvDisplayViewProps> = ({ slug }) => {
 
   if (loading && !payload) {
     return (
-      <div className="min-h-screen bg-[#061120] text-white flex items-center justify-center p-8">
+      <div className="min-h-screen min-h-[100dvh] bg-[var(--app-bg-color,#0B0D13)] text-white flex items-center justify-center p-8">
         <div className="text-center space-y-5">
           <div className="w-24 h-24 rounded-full overflow-hidden border border-cyan-300/15 bg-slate-950/30 p-2 mx-auto shadow-2xl shadow-cyan-500/15 animate-pulse">
             <BrandLogo variant="mark" className="w-full h-full" />
@@ -674,7 +674,7 @@ export const TvDisplayView: React.FC<TvDisplayViewProps> = ({ slug }) => {
 
   if (!payload?.enabled) {
     return (
-      <div className="min-h-screen bg-[#061120] text-white flex items-center justify-center p-8">
+      <div className="min-h-screen min-h-[100dvh] bg-[var(--app-bg-color,#0B0D13)] text-white flex items-center justify-center p-8">
         <div className="max-w-xl text-center rounded-[36px] border border-slate-800 bg-slate-950/50 p-10 shadow-2xl">
           <BrandLogo variant="mark" className="w-24 h-24 mx-auto rounded-full border border-cyan-300/15 bg-slate-950/30 p-2" />
           <h1 className="text-3xl font-black mt-6">Tela da TV desativada</h1>
@@ -890,7 +890,7 @@ export const TvDisplayView: React.FC<TvDisplayViewProps> = ({ slug }) => {
                 key={youtubeEmbedUrl}
                 className="tv-youtube-player absolute inset-0 w-full h-full pointer-events-none"
                 src={youtubeEmbedUrl}
-                title="Playlist da barbearia"
+                title={`Playlist ${org.business_type === 'salon' ? 'do salão' : 'da barbearia'}`}
                 allow="autoplay; encrypted-media"
                 sandbox="allow-scripts allow-same-origin"
                 tabIndex={-1}
@@ -1020,20 +1020,33 @@ export const TvDisplayView: React.FC<TvDisplayViewProps> = ({ slug }) => {
             />
           )}
 
-          {showPlayer && (
-            <div className={`absolute right-[.8vw] z-20 flex items-center gap-[.4vw] pointer-events-auto ${showMediaProductsLayout ? 'top-[3.85vw]' : 'bottom-[.8vw]'}`}>
-              {org.tv_sound_enabled !== false && (
-                <>
-                  <button type="button" onClick={handleToggleSound} className="h-[2.4vw] min-h-[34px] rounded-[.7vw] border border-white/12 bg-black/55 backdrop-blur-md px-[.65vw] flex items-center gap-[.3vw] text-[clamp(.58rem,.62vw,.76rem)] font-black hover:border-cyan-300/40">
-                    {soundUnlocked ? <Volume2 className="w-[.85vw] h-[.85vw] text-cyan-300" /> : <VolumeX className="w-[.85vw] h-[.85vw] text-slate-400" />}
-                    {soundUnlocked ? 'Som ativo' : 'Ativar som'}
-                  </button>
-                  <button type="button" onClick={handleTestSound} className="h-[2.4vw] min-h-[34px] w-[2.4vw] min-w-[34px] rounded-[.7vw] border border-white/12 bg-black/55 backdrop-blur-md flex items-center justify-center hover:border-cyan-300/40" title="Testar som"><BellRing className="w-[.85vw] h-[.85vw] text-cyan-300" /></button>
-                </>
-              )}
-              <button type="button" onClick={() => { void requestTvWakeLock(); void document.documentElement.requestFullscreen?.(); }} className="h-[2.4vw] min-h-[34px] w-[2.4vw] min-w-[34px] rounded-[.7vw] border border-white/12 bg-black/55 backdrop-blur-md flex items-center justify-center hover:border-cyan-300/40" title="Tela cheia"><Maximize2 className="w-[.9vw] h-[.9vw]" /></button>
-            </div>
-          )}
+          <div className={`absolute right-[.8vw] z-20 flex items-center gap-[.4vw] pointer-events-auto ${showMediaProductsLayout ? 'top-[3.85vw]' : 'bottom-[.8vw]'}`}>
+            {org.tv_sound_enabled !== false && (
+              <>
+                <button type="button" onClick={handleToggleSound} className="h-[2.4vw] min-h-[34px] rounded-[.7vw] border border-white/12 bg-black/55 backdrop-blur-md px-[.65vw] flex items-center gap-[.3vw] text-[clamp(.58rem,.62vw,.76rem)] font-black hover:border-cyan-300/40" aria-label={soundUnlocked ? 'Silenciar alertas na TV' : 'Ativar som dos alertas na TV'}>
+                  {soundUnlocked ? <Volume2 className="w-[.85vw] h-[.85vw] text-cyan-300" /> : <VolumeX className="w-[.85vw] h-[.85vw] text-slate-400" />}
+                  {soundUnlocked ? 'Som ativo' : 'Ativar som'}
+                </button>
+                <button type="button" onClick={handleTestSound} className="h-[2.4vw] min-h-[34px] w-[2.4vw] min-w-[34px] rounded-[.7vw] border border-white/12 bg-black/55 backdrop-blur-md flex items-center justify-center hover:border-cyan-300/40" title="Testar som" aria-label="Testar som de notificação"><BellRing className="w-[.85vw] h-[.85vw] text-cyan-300" /></button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                if (document.fullscreenElement) {
+                  void document.exitFullscreen?.();
+                } else {
+                  void requestTvWakeLock();
+                  void document.documentElement.requestFullscreen?.();
+                }
+              }}
+              className="h-[2.4vw] min-h-[34px] w-[2.4vw] min-w-[34px] rounded-[.7vw] border border-white/12 bg-black/55 backdrop-blur-md flex items-center justify-center hover:border-cyan-300/40"
+              title="Alternar tela cheia"
+              aria-label="Alternar tela cheia"
+            >
+              <Maximize2 className="w-[.9vw] h-[.9vw]" />
+            </button>
+          </div>
         </section>
 
         <section data-tv-shell-section className="col-span-2 rounded-[1.05vw] border border-white/10 bg-[#0d1118] px-[.75vw] flex items-center gap-[.6vw] overflow-hidden">
@@ -1084,7 +1097,7 @@ export const TvDisplayView: React.FC<TvDisplayViewProps> = ({ slug }) => {
       </main>
 
       <footer data-tv-shell-section className="h-[3.7vh] min-h-[26px] shrink-0 rounded-[.75vw] border border-white/8 bg-[#0d1118] px-[.8vw] grid grid-cols-3 items-center text-[clamp(.5rem,.56vw,.7rem)] text-slate-500">
-        <div className="flex items-center gap-[.28vw]"><Clock3 className="w-[.72vw] h-[.72vw]" /><span>Atualização automática a cada 15 segundos.</span></div>
+        <div className="flex items-center gap-[.28vw]"><Clock3 className="w-[.72vw] h-[.72vw]" /><span>Atualização automática a cada 6 segundos.</span></div>
         <div className="text-center"><span>Desenvolvido por <strong className="text-slate-300">Agência G7</strong></span></div>
         <div className="justify-self-end flex items-center gap-[.6vw]">
           {org.phone && <span className="flex items-center gap-[.25vw]"><Phone className="w-[.7vw] h-[.7vw]" />{formatPhone(org.phone)}</span>}

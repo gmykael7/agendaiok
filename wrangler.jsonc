@@ -4,7 +4,7 @@
 	"main": "src/worker.ts",
 	"compatibility_date": "2026-08-17",
 	"vars": {
-		"ASSISTANT_AI_ENABLED": "false",
+		"ASSISTANT_AI_ENABLED": "true",
 		"TURNSTILE_HOSTNAMES": "meuagendai.fun"
 	},
 	"ai": {
@@ -16,6 +16,14 @@
 			"namespace_id": "9801",
 			"simple": {
 				"limit": 20,
+				"period": 60
+			}
+		},
+		{
+			"name": "AUTH_LIMITER",
+			"namespace_id": "9802",
+			"simple": {
+				"limit": 10,
 				"period": 60
 			}
 		}
@@ -42,7 +50,10 @@
 		"not_found_handling": "single-page-application",
 		"run_worker_first": [
 			"/api/*",
-			"/sitemap.xml"
+			"/sitemap.xml",
+			"/",
+			"/index.html",
+			"/sw.js"
 		]
 	},
 	"d1_databases": [

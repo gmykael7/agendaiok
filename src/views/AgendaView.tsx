@@ -1,4 +1,4 @@
-import { appConfirm } from '../components/common/ConfirmDialog';
+import { appConfirm, appToast } from '../components/common/ConfirmDialog';
 import { Modal } from "../components/common/Modal";
 import React, { useState, useMemo, useEffect } from 'react';
 import { peekAgendaFocus, consumeAgendaFocus } from '../utils/agendaFocus';
@@ -11,7 +11,7 @@ import {
   CheckCheck, UserRoundCheck, Play, UserX, Sparkles, Zap, Gift
 } from 'lucide-react';
 import { Appointment, Barber, Service, Organization, WaitlistEntry, Client } from '../types';
-import { generateBusinessSlots, getLocalDateKey, isBookableBusinessDateTime, timeToMinutes } from '../utils/scheduling';
+import { generateBusinessSlots, getDefaultNextSlotTime, getLocalDateKey, isBookableBusinessDateTime, timeToMinutes } from '../utils/scheduling';
 import { buildAppointmentWhatsAppUrl, WhatsAppAction } from '../utils/whatsapp';
 import { WhatsAppActionsModal } from '../components/common/WhatsAppActionsModal';
 import { appointmentStatusClasses, appointmentStatusLabel, blocksAppointmentSlot, isOpenAppointmentStatus } from '../utils/appointmentStatus';
@@ -27,6 +27,7 @@ import { isDateOccurrenceOfRecurring } from '../utils/recurringSchedules';
 import { MakeRecurringModal } from '../components/recurring/MakeRecurringModal';
 import { getClientBookingUrl } from '../config/urls';
 import { formatBroadcastFreedSlotMessage, buildWhatsAppShareLink } from '../utils/recurringNotifications';
+import { getBusinessTerminology } from '../utils/businessType';
 
 interface AgendaViewProps {
   appointments: Appointment[];
@@ -292,15 +293,20 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
 
   // Modal novo agendamento na agenda
   const [showAddModal, setShowAddModal] = useState(false);
-  const [modalTime, setModalTime] = useState('10:00');
+  const [modalDate, setModalDate] = useState(selectedDate);
+  const [modalTime, setModalTime] = useState(() => getDefaultNextSlotTime(org, selectedDate));
   const [clientName, setClientName] = useState('');
   const [clientPhone, setClientPhone] = useState('');
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [barberId, setBarberId] = useState(barbers[0]?.id || '');
   const [addModalError, setAddModalError] = useState('');
 
-  const handleCancelAppointment = (app: Appointment) => {
+  const handleCancelAppointment = async (app: Appointment) => {
+    if (!await appConfirm(`Cancelar o agendamento de ${app.client_name} às ${app.start_time}?`, { danger: true })) {
+      return;
+    }
     setAppointments(prev => prev.map(a => a.id === app.id ? { ...a, status: 'canceled' } : a));
+    appToast('Agendamento cancelado.');
 
     const targetDate = app.date || selectedDate;
     const matches = findWaitlistMatches(waitlist, targetDate, app.start_time, app.barber_id);
@@ -620,6 +626,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
 
     setCompletingApp(null);
     setApplyLoyaltyReward(false);
+    appToast('Atendimento finalizado e lançado no caixa!');
   };
 
   const handleCreateAppointment = (e: React.FormEvent) => {
@@ -629,10 +636,16 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     if (!clientName.trim() || selectedServiceIds.length === 0) return;
 
     const brb = barbers.find(b => b.id === barberId) || barbers[0];
-    if (!brb) return;
+    if (!brb) {
+      setAddModalError('Cadastre ao menos um profissional em Ajustes antes de agendar.');
+      return;
+    }
 
-    if (!isBookableBusinessDateTime(modalTime, modalTotalDuration, selectedDate, org)) {
-      setAddModalError(`O horário das ${modalTime} está fora do expediente, no intervalo ou em um período bloqueado pela barbearia.`);
+    const targetDate = modalDate || selectedDate;
+
+    if (!isBookableBusinessDateTime(modalTime, modalTotalDuration, targetDate, org)) {
+      const term = getBusinessTerminology(org);
+      setAddModalError(`O horário das ${modalTime} está fora do expediente, no intervalo ou em um período bloqueado ${term.prepositionPelaPelo}.`);
       return;
     }
 
@@ -641,7 +654,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
       modalTime,
       modalTotalDuration,
       brb.id,
-      selectedDate,
+      targetDate,
       appointments
     );
 
@@ -671,7 +684,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
       start_time: modalTime,
       price: modalTotalPrice,
       status: 'scheduled',
-      date: selectedDate,
+      date: targetDate,
       created_at: new Date().toISOString(),
     };
 
@@ -681,12 +694,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
     setClientPhone('');
     setSelectedServiceIds([]);
     setShowAddModal(false);
+    appToast(`Agendamento de ${created.client_name} criado para ${created.start_time}!`);
   };
 
   const getWhatsAppDirect = (app: Appointment, action: WhatsAppAction = 'confirm') =>
     buildAppointmentWhatsAppUrl(org, app, action);
 
   const openSlotForBarber = (time: string, targetBarberId: string) => {
+    setModalDate(selectedDate);
     setModalTime(time);
     setSelectedServiceIds(services[0] ? [services[0].id] : []);
     setBarberId(targetBarberId);
@@ -718,7 +733,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             onChange={(e) => setSelectedBarberId(e.target.value)}
             className="bg-[#0B1120] border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none cursor-pointer"
           >
-            <option value="all">Todos os Barbeiros</option>
+            <option value="all">Todos os {getBusinessTerminology(org).professionalPlural}</option>
             {barbers.map(b => (
               <option key={b.id} value={b.id}>{b.full_name}</option>
             ))}
@@ -771,13 +786,13 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           <button
             type="button"
             onClick={() => setShowWaitlistModal(true)}
-            className="px-3 py-2 bg-[#0B1120] hover:bg-slate-800 text-amber-300 border border-amber-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shrink-0 shadow-sm"
+            className="px-3 py-2 bg-[var(--app-surface-color)] hover:bg-[var(--app-support-soft)] text-[var(--app-text-primary)] border border-[var(--app-border-color)] rounded-[12px] text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
             title="Abrir Lista de Espera Relâmpago"
           >
-            <Zap className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+            <Zap className="w-3.5 h-3.5 text-[var(--brand-accent-text)]" strokeWidth={2.25} />
             <span>Fila de Espera</span>
             {waitlist.filter((w) => w.status === 'waiting').length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-amber-400/20 text-amber-300 text-[10px] font-black border border-amber-400/30">
+              <span className="px-1.5 py-0.2 rounded-full bg-[var(--brand-color)] text-[var(--brand-contrast-color)] text-[10px] font-black">
                 {waitlist.filter((w) => w.status === 'waiting').length}
               </span>
             )}
@@ -786,11 +801,11 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           {org.rotation_enabled && nextRotationBarber && (
             <button
               type="button"
-              onClick={() => openSlotForBarber('14:00', nextRotationBarber.id)}
-              className="px-3 py-2 bg-violet-500/10 hover:bg-violet-500/20 text-violet-300 border border-violet-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
+              onClick={() => openSlotForBarber(getDefaultNextSlotTime(org, selectedDate), nextRotationBarber.id)}
+              className="px-3 py-2 bg-[var(--app-support-soft)] hover:brightness-95 text-[var(--app-text-primary)] border border-[var(--app-border-color)] rounded-[12px] text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
               title="Criar encaixe para o próximo profissional do rodízio"
             >
-              <HeartHandshake className="w-3.5 h-3.5" />
+              <HeartHandshake className="w-3.5 h-3.5" strokeWidth={2} />
               <span>Rodízio: {nextRotationBarber.full_name.split(' ')[0]}</span>
             </button>
           )}
@@ -799,10 +814,10 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             type="button"
             disabled={triggeringReminders}
             onClick={handleTriggerReminders}
-            className="px-3 py-2 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shrink-0 disabled:opacity-50"
+            className="px-3 py-2 bg-[var(--app-support-soft)] hover:brightness-95 text-[var(--app-text-primary)] border border-[var(--app-border-color)] rounded-[12px] text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shrink-0 disabled:opacity-50"
             title="Verificar e enviar lembretes automáticos de WhatsApp aos clientes com horário nas próximas 2 horas"
           >
-            <BellRing className={`w-3.5 h-3.5 ${triggeringReminders ? 'animate-bounce' : ''}`} />
+            <BellRing className={`w-3.5 h-3.5 ${triggeringReminders ? 'animate-bounce' : ''}`} strokeWidth={2} />
             <span>{triggeringReminders ? 'Enviando...' : 'Lembretes WhatsApp'}</span>
           </button>
 
@@ -810,13 +825,14 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             onClick={() => {
               setSelectedServiceIds(services[0] ? [services[0].id] : []);
               setBarberId(selectedBarberId !== 'all' ? selectedBarberId : barbers[0]?.id || '');
-              setModalTime('14:00');
+              setModalDate(selectedDate);
+              setModalTime(getDefaultNextSlotTime(org, selectedDate));
               setAddModalError('');
               setShowAddModal(true);
             }}
-            className="px-3.5 py-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs flex items-center gap-1.5 transition-all shadow-lg shadow-emerald-500/10 active:scale-95 shrink-0"
+            className="px-3.5 py-2 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] font-bold rounded-[12px] text-xs flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
             <span>Agendar</span>
           </button>
         </div>
@@ -893,7 +909,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all shadow-sm ${
                       isCopied
                         ? 'bg-emerald-500 text-white'
-                        : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 hover:text-white'
+                        : 'bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 hover:text-amber-950 dark:hover:text-white'
                     }`}
                   >
                     {isCopied ? (
@@ -955,31 +971,32 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         </div>
 
         <div className="overflow-x-auto">
-        <div className="grid min-w-[332px] grid-cols-7 gap-1 sm:gap-2">
+        <div className="grid min-w-[332px] grid-cols-7 gap-1 sm:gap-2" role="radiogroup" aria-label="Dias da semana">
           {currentWeekDays.map((item) => {
             const count = weekAppointmentsCount[item.key] || 0;
             return (
               <button
                 key={item.key}
                 type="button"
+                role="radio"
                 onClick={() => setSelectedDate(item.key)}
-                aria-pressed={item.isSelected}
+                aria-checked={item.isSelected}
                 aria-current={item.isToday ? 'date' : undefined}
                 aria-label={`${item.date.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })}, ${count} ${count === 1 ? 'agendamento' : 'agendamentos'}`}
-                className={`flex h-[76px] sm:h-[84px] flex-col items-center justify-center gap-1 px-1 py-3 rounded-xl border transition-colors active:scale-95 relative group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900 ${
+                className={`flex h-[76px] sm:h-[84px] flex-col items-center justify-center gap-1 px-1 py-3 rounded-[12px] border transition-colors active:scale-95 relative group ${
                   item.isSelected
-                    ? 'bg-emerald-500/10 border-emerald-500 text-emerald-400'
-                    : 'border-slate-800 bg-[#0B1120]/50 hover:bg-slate-800/60 hover:border-slate-600 text-slate-300'
+                    ? 'bg-[var(--brand-color)] border-[var(--brand-color)] text-[var(--brand-contrast-color)]'
+                    : 'border-[var(--app-border-color)] bg-[var(--app-surface-dark)] hover:bg-[var(--app-support-soft)] text-[var(--app-text-primary)]'
                 }`}
               >
-                <span className={`text-lg sm:text-xl font-bold leading-none tabular-nums ${item.isSelected || item.isToday ? 'text-emerald-400' : 'text-white'}`}>
+                <span className={`text-lg sm:text-xl font-bold leading-none tabular-nums ${item.isSelected ? 'text-[var(--brand-contrast-color)]' : item.isToday ? 'text-[var(--brand-accent-text)]' : 'text-[var(--app-text-primary)]'}`}>
                   {item.dayNumber}
                 </span>
-                <span className={`text-[9px] sm:text-[11px] font-medium ${item.isSelected ? 'text-emerald-400' : 'text-slate-400 group-hover:text-slate-200'}`}>
+                <span className={`text-[9px] sm:text-[11px] font-medium ${item.isSelected ? 'text-[var(--brand-contrast-color)] opacity-85' : 'text-[var(--app-text-muted)]'}`}>
                   {item.weekdayShort}
                 </span>
                 {count > 0 && (
-                  <span aria-hidden="true" className={`absolute right-1 top-1 min-w-3.5 rounded-full px-0.5 text-center text-[8px] font-bold leading-[14px] ${item.isSelected ? 'bg-emerald-500/20 text-emerald-300' : 'bg-slate-800 text-slate-400'}`}>
+                  <span aria-hidden="true" className={`absolute right-1 top-1 min-w-3.5 rounded-full px-0.5 text-center text-[8px] font-bold leading-[14px] ${item.isSelected ? 'bg-black/20 text-current' : 'bg-[var(--app-support-soft)] text-[var(--app-text-muted)]'}`}>
                     {count}
                   </span>
                 )}
@@ -1015,7 +1032,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
         <div className="flex items-center justify-between gap-4 mb-4">
           <div>
             <p className="text-[10px] uppercase tracking-[0.18em] text-cyan-300 font-black">Visão profissional</p>
-            <h3 className="text-base font-bold text-white mt-0.5">Agenda por barbeiro</h3>
+            <h3 className="text-base font-bold text-white mt-0.5">Agenda por {getBusinessTerminology(org).professionalSingularLower}</h3>
           </div>
           <span className="text-[11px] text-slate-500">Clique em um horário livre para agendar.</span>
         </div>
@@ -1041,12 +1058,24 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
               ];
 
               boardBarbers.forEach((barber) => {
-                const app = dayAppointments.find(a => a.barber_id === barber.id && a.start_time === time && blocksAppointmentSlot(a.status));
+                const slotStartMin = timeToMinutes(time);
+                const slotEndMin = slotStartMin + 30;
+                const matchingApps = dayAppointments.filter((a) => {
+                  if (a.barber_id !== barber.id || !blocksAppointmentSlot(a.status)) return false;
+                  const appStart = timeToMinutes(a.start_time);
+                  const appDuration = a.duration_minutes || (a.services?.reduce((sum, s) => sum + (s.duration_minutes || 30), 0)) || 30;
+                  return slotStartMin < appStart + appDuration && appStart < slotEndMin;
+                });
+                const startingApps = matchingApps.filter((a) => {
+                  const appStart = timeToMinutes(a.start_time);
+                  return appStart >= slotStartMin && appStart < slotEndMin;
+                });
+                const continuingApp = startingApps.length === 0 ? matchingApps[0] : undefined;
 
                 rows.push(
-                  <div key={`${time}-${barber.id}`} className="min-h-[84px] border-b border-r last:border-r-0 border-slate-800/80 p-2">
-                    {app ? (
-                      <div className={`h-full rounded-xl border p-3 flex flex-col justify-between gap-2 transition-all hover:shadow-md ${
+                  <div key={`${time}-${barber.id}`} className="min-h-[84px] border-b border-r last:border-r-0 border-slate-800/80 p-2 space-y-2">
+                    {startingApps.length > 0 ? startingApps.map((app) => (
+                      <div key={app.id} className={`h-full rounded-xl border p-3 flex flex-col justify-between gap-2 transition-all hover:shadow-md ${
                         app.status === 'completed' ? 'bg-emerald-500/10 border-emerald-500/25' :
                         app.status === 'arrived' ? 'bg-cyan-500/10 border-cyan-500/25' :
                         app.status === 'in_progress' ? 'bg-blue-500/10 border-blue-500/25' :
@@ -1055,15 +1084,10 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                       }`}>
                         <div className="min-w-0">
                           <div className="flex items-start justify-between gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleOpenClientProfile(app.client_name, app.client_phone)}
-                              className="text-xs font-black text-white hover:text-cyan-300 truncate text-left transition-colors flex items-center gap-1 group"
-                              title="Abrir ficha técnica e histórico do cliente"
-                            >
-                              <span className="truncate">{app.client_name}</span>
-                              <span className="text-[10px] text-cyan-400 opacity-70 group-hover:opacity-100 shrink-0">📋</span>
-                            </button>
+                            <span className="text-xs font-black text-white truncate" title={app.client_name}>
+                              {app.start_time !== time && <span className="mr-1 font-mono text-[10px] text-cyan-300">{app.start_time}</span>}
+                              {app.client_name}
+                            </span>
                             <div className="flex items-center gap-1 shrink-0">
                               {app.recurring_id && (
                                 <span 
@@ -1098,7 +1122,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                             <Banknote className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
                             R$ {app.price.toFixed(2)}
                           </span>
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1 flex-wrap justify-end">
                             <button
                               type="button"
                               onClick={() => handleOpenClientProfile(app.client_name, app.client_phone)}
@@ -1150,13 +1174,19 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 type="button"
                                 onClick={() => handleCancelAppointment(app)}
                                 title="Cancelar agendamento e verificar fila de espera"
-                                className="text-[9px] text-slate-400 hover:text-rose-300 inline-flex items-center justify-center w-6 h-6 rounded-lg bg-slate-800/80 border border-slate-700/60 hover:bg-rose-950/40 active:scale-95 transition-colors min-w-[44px] min-h-[44px]"
+                                aria-label={`Cancelar agendamento de ${app.client_name}`}
+                                className="text-[9px] text-slate-400 hover:text-rose-300 inline-flex items-center justify-center rounded-lg bg-slate-800/80 border border-slate-700/60 hover:bg-rose-950/40 active:scale-95 transition-colors min-w-[44px] min-h-[44px]"
                               >
                                 <X className="w-3 h-3" />
                               </button>
                             )}
                           </div>
                         </div>
+                      </div>
+                    )) : continuingApp ? (
+                      <div className="h-full min-h-[66px] rounded-xl border border-slate-700/60 bg-slate-900/50 px-3 py-2 flex flex-col justify-center">
+                        <p className="text-[10px] font-bold text-slate-300 truncate">Em atendimento · {continuingApp.client_name}</p>
+                        <p className="text-[9px] text-slate-500 mt-0.5 truncate">Início às {continuingApp.start_time} · {continuingApp.service_name}</p>
                       </div>
                     ) : (
                       <button
@@ -1221,12 +1251,25 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 {isOccupied ? (
                   <div className="space-y-3">
                     {matchingAppointments.map(app => {
-                      const isOriginalStart = app.start_time === time;
+                      const appStart = timeToMinutes(app.start_time);
+                      const isOriginalStart = appStart >= slotStartMin && appStart < slotEndMin;
                       const appDate = app.date || selectedDate;
                       const isToday = appDate === getLocalDateKey();
                       const formattedDateBadge = isToday
                         ? 'HOJE'
                         : new Date(`${appDate}T00:00:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+
+                      if (!isOriginalStart) {
+                        return (
+                          <div key={`${app.id}-cont-${time}`} className="flex items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-950/45 px-3 py-2 text-xs">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="font-mono font-bold text-slate-400 shrink-0">{time}</span>
+                              <span className="text-slate-300 truncate">Em atendimento: <strong className="text-white">{app.client_name}</strong></span>
+                            </div>
+                            <span className="text-[10px] text-slate-400 font-mono shrink-0">Início {app.start_time}</span>
+                          </div>
+                        );
+                      }
 
                       return (
                         <div key={app.id} data-appointment-id={app.id} className="space-y-2.5 scroll-mt-28 rounded-2xl">
@@ -1235,7 +1278,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                             <div className="flex items-start gap-2.5 min-w-0 flex-1">
                               <div className="w-14 sm:w-16 shrink-0 text-center space-y-1">
                                 <span className="block text-sm sm:text-base font-black font-mono text-emerald-400 leading-tight">
-                                  {time}
+                                  {app.start_time}
                                 </span>
                                 <span className={`block w-full rounded-lg border px-1 py-1 text-[11px] sm:text-xs font-black leading-none ${
                                   isToday
@@ -1247,21 +1290,9 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                               </div>
                               <div className="space-y-1 min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenClientProfile(app.client_name, app.client_phone)}
-                                    className="font-bold text-white text-xs sm:text-sm truncate hover:text-cyan-300 text-left transition-colors flex items-center gap-1 group"
-                                    title="Abrir ficha técnica e histórico do cliente"
-                                  >
-                                    <span className="truncate">{app.client_name}</span>
-                                    <span className="text-[10px] text-cyan-400 opacity-80 group-hover:opacity-100">📋</span>
-                                  </button>
-
-                                  {!isOriginalStart && (
-                                    <span className="text-[9px] bg-slate-800 text-slate-400 px-1.5 py-0.2 rounded font-mono">
-                                      Início {app.start_time}
-                                    </span>
-                                  )}
+                                  <span className="font-bold text-white text-xs sm:text-sm truncate">
+                                    {app.client_name}
+                                  </span>
 
                                   {app.services && app.services.length > 0 ? (
                                     app.services.map((srv, idx) => (
@@ -1286,7 +1317,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                                 <div className="flex flex-wrap items-center gap-2 text-[10px] sm:text-xs text-slate-400">
                                   <span className="inline-flex items-center gap-1.5">
                                     <User className="w-3 h-3 shrink-0 text-sky-400" aria-hidden="true" />
-                                    <span>Barbeiro: <strong className="text-slate-200">{app.barber_name}</strong></span>
+                                    <span>{getBusinessTerminology(org).professionalSingular}: <strong className="text-slate-200">{app.barber_name}</strong></span>
                                   </span>
                                   <button
                                     type="button"
@@ -1397,6 +1428,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      setModalDate(selectedDate);
                       setModalTime(time);
                       setSelectedServiceIds(services[0] ? [services[0].id] : []);
                       setBarberId(selectedBarberId !== 'all' ? selectedBarberId : barbers[0]?.id || '');
@@ -1603,7 +1635,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 <label className="block text-xs font-semibold text-slate-300 mb-2">
                   Forma de Pagamento
                 </label>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Forma de Pagamento">
                   {[
                     { id: 'pix', label: 'Pix', icon: QrCode },
                     { id: 'credit', label: 'Cartão Crédito', icon: CreditCard },
@@ -1611,19 +1643,32 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                     { id: 'cash', label: 'Dinheiro', icon: Banknote },
                   ].map((m) => {
                     const Icon = m.icon;
+                    const active = paymentMethod === m.id;
                     return (
                       <button
                         key={m.id}
                         type="button"
+                        role="radio"
+                        aria-checked={active}
                         onClick={() => setPaymentMethod(m.id as any)}
-                        className={`p-2.5 rounded-xl text-xs font-semibold border flex items-center gap-2 transition-all ${
-                          paymentMethod === m.id
-                            ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40 shadow-sm'
-                            : 'bg-slate-950 text-slate-400 border-slate-800 hover:text-white'
+                        className={`p-2.5 rounded-[12px] text-xs font-semibold border flex items-center gap-2 transition-all ${
+                          active
+                            ? 'bg-[var(--brand-accent-soft)] text-[var(--app-text-primary)] border-[var(--brand-color)]'
+                            : 'bg-[var(--app-surface-dark)] text-[var(--app-text-muted)] border-[var(--app-border-color)] hover:text-[var(--app-text-primary)]'
                         }`}
                       >
-                        <Icon className="w-4 h-4" />
-                        {m.label}
+                        <span
+                          aria-hidden="true"
+                          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 ${
+                            active
+                              ? 'border-[var(--brand-color)] bg-[var(--brand-color)]'
+                              : 'border-[var(--app-border-strong)] bg-transparent'
+                          }`}
+                        >
+                          {active && <span className="h-1.5 w-1.5 rounded-full bg-[var(--brand-contrast-color)]" />}
+                        </span>
+                        <Icon className="w-4 h-4 shrink-0" strokeWidth={2} />
+                        <span>{m.label}</span>
                       </button>
                     );
                   })}
@@ -1631,11 +1676,18 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
               </div>
             </div>
 
-            <div className="modal-static-footer p-4 sm:p-5 border-t border-slate-800 bg-slate-900">
+            <div className="modal-static-footer flex justify-end gap-2 p-4 sm:p-5 border-t border-slate-800 bg-slate-900">
+              <button
+                type="button"
+                onClick={() => setCompletingApp(null)}
+                className="min-h-11 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded-xl text-xs transition-colors"
+              >
+                Cancelar
+              </button>
               <button
                 type="button"
                 onClick={handleFinishAppointment}
-                className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-lg shadow-emerald-500/10 active:scale-98"
+                className="min-h-11 flex-1 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-lg shadow-emerald-500/10 active:scale-98"
               >
                 Confirmar Recebimento
               </button>
@@ -1690,6 +1742,23 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                   />
                 </div>
 
+                <div>
+                  <label htmlFor="agenda-field-date" className="block text-xs font-semibold text-slate-300 mb-1">Data *</label>
+                  <input id="agenda-field-date"
+                    type="date"
+                    required
+                    value={modalDate}
+                    onChange={(e) => setModalDate(e.target.value)}
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none font-mono"
+                  />
+                </div>
+
+                {(services.length === 0 || barbers.length === 0) && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
+                    {services.length === 0 ? 'Nenhum serviço cadastrado em Ajustes → Catálogo de Serviços.' : `Nenhum profissional cadastrado em Ajustes → ${getBusinessTerminology(org).teamTitle}.`}
+                  </div>
+                )}
+
                 {/* SELEÇÃO DE MÚLTIPLOS SERVIÇOS */}
                 <div>
                   <div className="flex justify-between items-center mb-1.5">
@@ -1703,29 +1772,29 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                     )}
                   </div>
 
-                  <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                  <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1" role="group" aria-label="Selecionar serviços">
                     {services.map((s) => {
                       const isChecked = selectedServiceIds.includes(s.id);
                       return (
-                        <button type="button" aria-pressed={isChecked}
+                        <button type="button" role="checkbox" aria-checked={isChecked}
                           key={s.id}
                           onClick={() => toggleServiceSelection(s.id)}
-                          className={`w-full text-left gap-2 p-2.5 rounded-xl border text-xs cursor-pointer flex items-center justify-between transition-all ${
+                          className={`w-full text-left gap-2 p-2.5 rounded-[12px] border text-xs cursor-pointer flex items-center justify-between transition-all ${
                             isChecked
-                              ? 'bg-emerald-950/30 border-emerald-500/60 text-white'
-                              : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-slate-700'
+                              ? 'bg-[var(--brand-accent-soft)] border-[var(--brand-color)] text-[var(--app-text-primary)]'
+                              : 'bg-[var(--app-surface-dark)] border-[var(--app-border-color)] text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
                           }`}
                         >
                           <span className="flex min-w-0 items-center gap-2">
-                            <span aria-hidden="true" className={`shrink-0 w-4 h-4 rounded flex items-center justify-center border ${
-                              isChecked ? 'bg-emerald-500 border-emerald-400 text-slate-950' : 'border-slate-700 bg-slate-900 text-transparent'
+                            <span aria-hidden="true" className={`shrink-0 w-4 h-4 rounded-[4px] flex items-center justify-center border transition-colors ${
+                              isChecked ? 'bg-[var(--brand-color)] border-[var(--brand-color)] text-[var(--brand-contrast-color)]' : 'border-[var(--app-border-strong)] bg-transparent text-transparent'
                             }`}>
-                              <Check className="w-3 h-3 stroke-[3]" />
+                              <Check className="w-3 h-3" strokeWidth={3} />
                             </span>
                             <span className="font-semibold">{s.name}</span>
-                            <span className="shrink-0 text-[10px] text-slate-500">({s.duration_minutes}m)</span>
+                            <span className="shrink-0 text-[10px] opacity-70">({s.duration_minutes}m)</span>
                           </span>
-                          <span className="shrink-0 whitespace-nowrap font-mono font-bold text-emerald-400">R$ {s.price.toFixed(2)}</span>
+                          <span className="shrink-0 whitespace-nowrap font-mono font-bold text-[var(--app-text-primary)]">R$ {s.price.toFixed(2)}</span>
                         </button>
                       );
                     })}
@@ -1734,7 +1803,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label htmlFor="agenda-field-3" className="block text-xs font-semibold text-slate-300 mb-1">Barbeiro *</label>
+                    <label htmlFor="agenda-field-3" className="block text-xs font-semibold text-slate-300 mb-1">{getBusinessTerminology(org).professionalSingular} *</label>
                     <select id="agenda-field-3"
                       value={barberId}
                       onChange={(e) => setBarberId(e.target.value)}

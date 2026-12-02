@@ -55,3 +55,36 @@ test('busca próxima ordena pelo raio e mantém coordenadas fora da resposta pú
   assert.equal(JSON.stringify(body).includes('latitude'), false);
   assert.equal(JSON.stringify(body).includes('longitude'), false);
 });
+
+test('diretório filtra por tipo de estabelecimento e valida valores permitidos', async () => {
+  let receivedBindings = [];
+  const db = {
+    prepare() {
+      return {
+        bind(...values) {
+          receivedBindings = values;
+          return {
+            async all() {
+              return {
+                results: [
+                  { name: 'Studio Bela', slug: 'studio-bela', city: 'Recife', state: 'PE', business_type: 'salon' },
+                  { name: 'Tipo Desconhecido', slug: 'desconhecido', city: 'Recife', state: 'PE', business_type: 'clinic' },
+                ],
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  const valid = await handleDirectory(new Request('https://agendai.test/api/directory?type=salon'), db);
+  assert.equal(valid.status, 200);
+  const body = await valid.json();
+  assert.equal(receivedBindings[5], 'salon');
+  assert.equal(body.items[0].business_type, 'salon');
+  assert.equal('business_type' in body.items[1], false);
+
+  const invalid = await handleDirectory(new Request('https://agendai.test/api/directory?type=clinic'), db);
+  assert.equal(invalid.status, 400);
+});

@@ -32,13 +32,12 @@ export const LoyaltyCardWidget: React.FC<LoyaltyCardWidgetProps> = ({
   const stampSlots = Array.from({ length: target }, (_, i) => i + 1);
 
   return (
-    <div className={`loyalty-card-widget relative overflow-hidden rounded-2xl border transition-all ${
+    <div className={`loyalty-card-widget relative overflow-hidden rounded-[20px] border transition-all ${
       hasReward 
-        ? 'bg-gradient-to-br from-amber-500/15 via-slate-900 to-slate-950 border-amber-500/40 shadow-lg shadow-amber-500/10'
-        : 'bg-gradient-to-br from-slate-900 via-slate-900/90 to-slate-950 border-slate-800'
+        ? 'bg-[var(--app-surface-color)] border-[var(--brand-color)]'
+        : 'bg-[var(--app-surface-color)] border-[var(--app-border-color)]'
     } ${compact ? 'p-3.5' : 'p-4 sm:p-5'}`}>
-      {/* Detalhe de fundo com brilho */}
-      <div className="absolute top-0 right-0 -mr-10 -mt-10 w-32 h-32 bg-amber-400/5 rounded-full blur-2xl pointer-events-none" />
+      {/* Indicador discreto no topo sem degradê */}
 
       {/* CABEÇALHO DO CARTÃO */}
       <div className="flex items-center justify-between gap-2 mb-3">
@@ -106,13 +105,9 @@ export const LoyaltyCardWidget: React.FC<LoyaltyCardWidgetProps> = ({
 
       {/* BARRA DE PROGRESSO & RESUMO */}
       <div className="mt-2 space-y-1.5">
-        <div className="loyalty-progress-track w-full bg-slate-950 rounded-full h-1.5 overflow-hidden border border-slate-800">
+        <div className="loyalty-progress-track w-full bg-[var(--app-surface-dark)] rounded-full h-1.5 overflow-hidden border border-[var(--app-border-color)]">
           <div
-            className={`h-full transition-all duration-500 rounded-full ${
-              hasReward
-                ? 'bg-gradient-to-r from-amber-400 to-emerald-400'
-                : 'bg-gradient-to-r from-amber-500 to-amber-300'
-            }`}
+            className="h-full transition-all duration-500 rounded-full bg-[var(--brand-color)]"
             style={{ width: `${progressPercent}%` }}
           />
         </div>

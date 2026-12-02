@@ -111,3 +111,16 @@ export const isBookableBusinessDateTime = (
 ): boolean =>
   isBookableBusinessTime(startTime, durationMinutes, org) &&
   !overlapsBusinessClosure(startTime, durationMinutes, dateStr, org);
+
+export const getDefaultNextSlotTime = (org: Organization, dateStr?: string): string => {
+  const slots = generateBusinessSlots(org, 30, 30);
+  if (slots.length === 0) return org.open_hour || '09:00';
+  const today = getLocalDateKey();
+  if (!dateStr || dateStr === today) {
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const upcoming = slots.find((slot) => timeToMinutes(slot) >= nowMinutes);
+    return upcoming || slots[0];
+  }
+  return slots[0];
+};

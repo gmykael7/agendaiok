@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { setAgendaFocus } from '../../utils/agendaFocus';
 import { createPortal } from 'react-dom';
 import {
@@ -21,11 +21,13 @@ import {
 } from 'lucide-react';
 import { useDialog } from '../../hooks/useDialog';
 import { unreadNotificationCount } from '../../utils/notificationBell';
-import { AppNotification, AppNotificationType, TabType } from '../../types';
+import { AppNotification, AppNotificationType, Organization, TabType } from '../../types';
+import { getBusinessTerminology } from '../../utils/businessType';
 
 export interface NotificationCenterModalProps {
   open: boolean;
   onClose: () => void;
+  org?: Organization | null;
   notifications?: readonly AppNotification[];
   onMarkNotificationRead?: (id: string) => void;
   onMarkAllNotificationsRead?: () => void;
@@ -177,40 +179,53 @@ function getTabDestinationLabel(tab?: TabType): string {
 export function NotificationCenterModal({
   open,
   onClose,
+  org,
   notifications = [],
   onMarkNotificationRead,
   onMarkAllNotificationsRead,
   onNavigate,
 }: NotificationCenterModalProps) {
+  const term = getBusinessTerminology(org);
   const [isRendered, setIsRendered] = useState(open);
   const [isAnimatingIn, setIsAnimatingIn] = useState(false);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const closeTimeoutRef = useRef<number | null>(null);
+
+  const clearCloseTimeout = useCallback(() => {
+    if (closeTimeoutRef.current !== null) {
+      window.clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+  }, []);
 
   const handleClose = useCallback(() => {
     setIsAnimatingIn(false);
-    const timeout = setTimeout(() => {
+    clearCloseTimeout();
+    closeTimeoutRef.current = window.setTimeout(() => {
+      closeTimeoutRef.current = null;
       onClose();
     }, 220);
-    return () => clearTimeout(timeout);
-  }, [onClose]);
+  }, [clearCloseTimeout, onClose]);
 
   const dialogRef = useDialog(open, handleClose);
 
   useEffect(() => {
+    clearCloseTimeout();
     if (open) {
       setIsRendered(true);
       const raf = requestAnimationFrame(() => {
         setIsAnimatingIn(true);
       });
       return () => cancelAnimationFrame(raf);
-    } else {
-      setIsAnimatingIn(false);
-      const timeout = setTimeout(() => {
-        setIsRendered(false);
-      }, 220);
-      return () => clearTimeout(timeout);
     }
-  }, [open]);
+    setIsAnimatingIn(false);
+    const timeout = window.setTimeout(() => {
+      setIsRendered(false);
+    }, 220);
+    return () => window.clearTimeout(timeout);
+  }, [clearCloseTimeout, open]);
+
+  useEffect(() => () => clearCloseTimeout(), [clearCloseTimeout]);
 
   const orderedNotifications = useMemo(() => {
     const sorted = [...notifications].sort((a, b) =>
@@ -245,7 +260,6 @@ export function NotificationCenterModal({
   const handleMarkAsReadOnly = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
     onMarkNotificationRead?.(id);
-    if (unreadCount <= 1) handleClose();
   };
 
   if (!isRendered && !open) {
@@ -259,7 +273,9 @@ export function NotificationCenterModal({
           ? 'bg-slate-950/55 backdrop-blur-md opacity-100'
           : 'bg-slate-950/0 backdrop-blur-none opacity-0 pointer-events-none'
       }`}
-      onClick={handleClose}
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) handleClose();
+      }}
       aria-hidden={!open}
     >
       <div
@@ -268,15 +284,14 @@ export function NotificationCenterModal({
         aria-modal="true"
         aria-label="Central de notificações"
         tabIndex={-1}
-        className={`notification-center-panel modal-shell-fixed app-view w-full max-w-md max-h-[calc(100dvh-2.5rem)] md:max-h-[min(800px,calc(100dvh-5rem))] flex flex-col overflow-hidden rounded-3xl border border-slate-700/70 bg-[#08101f]/95 backdrop-blur-2xl shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7),0_0_40px_rgba(6,182,212,0.08)] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
+        className={`notification-center-panel modal-shell-fixed app-view w-full max-w-md max-h-[calc(100dvh-2.5rem)] md:max-h-[min(800px,calc(100dvh-5rem))] flex flex-col overflow-hidden rounded-[24px] border border-[rgb(255_255_255/0.12)] bg-[#08101f]/95 backdrop-blur-2xl shadow-[0_25px_60px_-15px_rgba(0,0,0,0.7),0_0_40px_rgba(6,182,212,0.08)] transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] transform ${
           isAnimatingIn
             ? 'translate-y-0 opacity-100 scale-100'
             : '-translate-y-6 opacity-0 scale-[0.98]'
         }`}
-        onClick={(e) => e.stopPropagation()}
       >
-        {/* Header Premium com Gradiente & Informações */}
-        <div className="notification-panel-header modal-static-header shrink-0 p-4 sm:p-5 border-b border-slate-800/80 bg-gradient-to-b from-slate-900/60 to-transparent">
+        {/* Header Limpo */}
+        <div className="notification-panel-header modal-static-header shrink-0 p-4 sm:p-5 border-b border-[var(--app-border-color)]">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-2xl bg-cyan-400/10 border border-cyan-400/25 flex items-center justify-center text-cyan-300 shadow-sm shadow-cyan-500/10 shrink-0">
@@ -299,7 +314,7 @@ export function NotificationCenterModal({
                   )}
                 </div>
                 <p className="notification-panel-subtitle text-[11px] text-slate-400 mt-1 truncate">
-                  Movimentações e atualizações da barbearia
+                  Movimentações e atualizações {term.prepositionDaDo}
                 </p>
               </div>
             </div>
@@ -365,11 +380,11 @@ export function NotificationCenterModal({
             {unreadCount > 0 && (
               <button
                 type="button"
-                onClick={() => { onMarkAllNotificationsRead?.(); handleClose(); }}
+                onClick={() => { onMarkAllNotificationsRead?.(); }}
                 className="text-[11px] font-bold text-cyan-300 hover:text-white flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl hover:bg-slate-800/80 border border-transparent hover:border-slate-700/60 transition-all shrink-0"
                 title="Marcar todas as notificações como lidas"
               >
-                <CheckCheck className="w-3.5 h-3.5 text-cyan-300" />
+                <CheckCheck className="w-3.5 h-3.5 text-cyan-300" strokeWidth={2.25} />
                 <span className="hidden min-[360px]:inline">Marcar lidas</span>
               </button>
             )}
@@ -380,7 +395,7 @@ export function NotificationCenterModal({
         <div className="notification-list-scroll modal-scroll-body min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-3.5 space-y-2.5 booking-scroll">
           {filteredNotifications.length === 0 ? (
             <div className="py-14 px-6 text-center flex flex-col items-center justify-center">
-              <div className="w-14 h-14 rounded-3xl border border-slate-800 bg-gradient-to-br from-slate-900 to-slate-950 flex items-center justify-center shadow-lg shadow-black/20 text-slate-500">
+              <div className="w-14 h-14 rounded-[18px] border border-[var(--app-border-color)] bg-[var(--app-surface-dark)] flex items-center justify-center text-[var(--app-text-muted)]">
                 {filter === 'unread' ? (
                   <Check className="w-7 h-7 text-emerald-400" />
                 ) : (
@@ -394,7 +409,7 @@ export function NotificationCenterModal({
               </p>
               <p className="notification-empty-desc text-xs text-slate-400 mt-1 max-w-xs leading-relaxed">
                 {filter === 'unread'
-                  ? 'Você já acompanhou todas as notificações recentes da barbearia.'
+                  ? `Você já acompanhou todas as notificações recentes ${term.prepositionDaDo}.`
                   : 'As novas confirmações, agendamentos e movimentações aparecerão aqui automaticamente.'}
               </p>
               {filter === 'unread' && orderedNotifications.length > 0 && (
@@ -416,19 +431,10 @@ export function NotificationCenterModal({
               return (
                 <div
                   key={notification.id}
-                  onClick={() => handleCardClick(notification)}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleCardClick(notification);
-                    }
-                  }}
-                  className={`group relative w-full text-left rounded-2xl p-3.5 sm:p-4 transition-all duration-200 cursor-pointer border overflow-hidden ${
+                  className={`group relative w-full rounded-[16px] transition-all duration-200 border overflow-hidden ${
                     isUnread
-                      ? 'notification-card-unread bg-gradient-to-r from-cyan-500/[0.08] via-slate-900/80 to-slate-900/60 border-cyan-500/25 hover:border-cyan-400/45 hover:from-cyan-500/[0.12] hover:shadow-[0_4px_25px_rgba(6,182,212,0.1)]'
-                      : 'notification-card-read bg-slate-900/40 hover:bg-slate-900/70 border-slate-800/80 hover:border-slate-700/70'
+                      ? 'notification-card-unread bg-[var(--brand-accent-soft)] border-[var(--brand-color)]'
+                      : 'notification-card-read bg-[var(--app-surface-dark)] hover:bg-[var(--app-support-soft)] border-[var(--app-border-color)]'
                   }`}
                 >
                   {/* Faixa lateral suave para notificações não lidas */}
@@ -438,7 +444,23 @@ export function NotificationCenterModal({
                     />
                   )}
 
-                  <div className="flex items-start gap-3">
+                  {isUnread && (
+                    <button
+                      type="button"
+                      onClick={(e) => handleMarkAsReadOnly(e, notification.id)}
+                      title="Marcar apenas como lida"
+                      aria-label={`Marcar "${notification.title}" apenas como lida`}
+                      className="absolute right-2 top-2 z-10 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-[12px] text-slate-400 transition-colors hover:bg-slate-800/80 hover:text-cyan-300"
+                    >
+                      <Check className="w-3.5 h-3.5" strokeWidth={2.5} />
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => handleCardClick(notification)}
+                    className="w-full text-left p-3.5 sm:p-4 cursor-pointer flex items-start gap-3"
+                  >
                     {/* Caixa de Ícone Temática */}
                     <div
                       className={`w-10 h-10 rounded-2xl border flex items-center justify-center shrink-0 shadow-sm ${visual.boxClass} transition-transform group-hover:scale-105`}
@@ -448,8 +470,8 @@ export function NotificationCenterModal({
 
                     {/* Conteúdo Principal */}
                     <div className="min-w-0 flex-1">
-                      {/* Topo do Card: Tipo + Hora + Status */}
-                      <div className="flex items-center justify-between gap-2">
+                      {/* Topo do Card: Tipo + Hora */}
+                      <div className={`flex items-center justify-between gap-2 ${isUnread ? 'pr-10' : ''}`}>
                         <div className="flex items-center gap-1.5 flex-wrap min-w-0">
                           <span
                             className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${visual.badgeClass}`}
@@ -464,26 +486,10 @@ export function NotificationCenterModal({
                           )}
                         </div>
 
-                        <div className="flex items-center gap-1.5 shrink-0">
-                          <span className="text-[10px] text-slate-400 flex items-center gap-1 font-medium">
-                            <Clock className="w-3 h-3 text-slate-500" />
-                            {formatNotificationTime(notification.created_at)}
-                          </span>
-
-                          {isUnread && (
-                            <button
-                              type="button"
-                              onClick={(e) =>
-                                handleMarkAsReadOnly(e, notification.id)
-                              }
-                              title="Marcar apenas como lida"
-                              aria-label="Marcar apenas como lida"
-                              className="p-1 rounded-lg text-slate-500 hover:text-cyan-300 hover:bg-slate-800/80 transition-colors ml-0.5 min-w-[44px] min-h-[44px] inline-flex items-center justify-center"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
+                        <span className="text-[10px] text-slate-400 flex items-center gap-1 font-medium shrink-0">
+                          <Clock className="w-3 h-3 text-slate-500" strokeWidth={2} />
+                          {formatNotificationTime(notification.created_at)}
+                        </span>
                       </div>
 
                       {/* Título do Card */}
@@ -504,7 +510,7 @@ export function NotificationCenterModal({
                       <div className="notification-card-divider mt-2.5 pt-2 border-t border-slate-800/50 flex items-center justify-between gap-2 flex-wrap text-[10px]">
                         {notification.client_name ? (
                           <span className="notification-client-chip inline-flex items-center gap-1 text-slate-300 font-medium bg-slate-950/40 px-2 py-0.5 rounded-md border border-slate-800/60 truncate max-w-[200px]">
-                            <User className="w-3 h-3 text-cyan-400 shrink-0" />
+                            <User className="w-3 h-3 text-cyan-400 shrink-0" strokeWidth={2} />
                             <span className="truncate">
                               {notification.client_name}
                             </span>
@@ -515,11 +521,11 @@ export function NotificationCenterModal({
 
                         <span className="inline-flex items-center gap-1 text-cyan-300 font-bold group-hover:text-cyan-200 group-hover:translate-x-0.5 transition-transform ml-auto">
                           {getTabDestinationLabel(notification.target_tab)}
-                          <ChevronRight className="w-3 h-3" />
+                          <ChevronRight className="w-3 h-3" strokeWidth={2.5} />
                         </span>
                       </div>
                     </div>
-                  </div>
+                  </button>
                 </div>
               );
             })

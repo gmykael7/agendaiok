@@ -4,6 +4,7 @@ import type { Appointment, Client, Organization } from '../types';
 import { applyWhatsAppTemplate, buildWhatsAppUrl } from '../utils/whatsapp';
 import { campaignTemplates, selectCampaignClients, type CampaignAudience } from '../utils/campaigns';
 import { loadCampaignDrafts, saveCampaignDrafts } from '../utils/campaignDrafts';
+import { getBusinessTerminology } from '../utils/businessType';
 
 type CampaignsViewProps = { clients: Client[]; appointments: Appointment[]; org: Organization };
 
@@ -13,7 +14,9 @@ export function CampaignsView(props: CampaignsViewProps) {
 }
 
 function CampaignsEditor({ clients, appointments, org }: CampaignsViewProps) {
+  const term = getBusinessTerminology(org);
   const [audience, setAudience] = useState<CampaignAudience>('inactive');
+  const activeAudience: CampaignAudience = term.isSalon && audience === 'father-son' ? 'inactive' : audience;
   const [initial] = useState(() => {
     try { return loadCampaignDrafts(org.id, window.localStorage); }
     catch { return { drafts: { ...campaignTemplates }, error: true }; }
@@ -21,21 +24,21 @@ function CampaignsEditor({ clients, appointments, org }: CampaignsViewProps) {
   const [drafts, setDrafts] = useState(initial.drafts);
   const [saveStatus, setSaveStatus] = useState<'ready' | 'saved' | 'error'>(initial.error ? 'error' : 'ready');
   const updateMessage = (value: string) => {
-    const next = { ...drafts, [audience]: value };
+    const next = { ...drafts, [activeAudience]: value };
     setDrafts(next);
     // Write immediately, not in a debounce that could be canceled by navigation.
     try { setSaveStatus(saveCampaignDrafts(org.id, next, window.localStorage) ? 'saved' : 'error'); }
     catch { setSaveStatus('error'); }
   };
   const [reviewId, setReviewId] = useState<string | null>(null);
-  const message = drafts[audience];
+  const message = drafts[activeAudience];
   const today = new Date().toDateString();
-  const selected = useMemo(() => selectCampaignClients(clients, appointments, org, audience), [clients, appointments, org, audience, today]);
+  const selected = useMemo(() => selectCampaignClients(clients, appointments, org, activeAudience), [clients, appointments, org, activeAudience, today]);
   const reviewing = selected.find(client => client.id === reviewId);
   const personalized = reviewing ? applyWhatsAppTemplate(message, { cliente: reviewing.name, barbearia: org.name }).trim() : '';
   const descriptions: Record<CampaignAudience, string> = {
     inactive: `Sem visita concluída há pelo menos ${org.crm_inactive_days || 30} dias e sem próximo agendamento. Clientes sem histórico não entram neste público.`,
-    subscribers: 'Clientes vinculados a um plano ativo cadastrado na barbearia.',
+    subscribers: `Clientes vinculados a um plano ativo cadastrado ${term.prepositionNaNo}.`,
     'father-son': 'Clientes com “Pai & Filho” ou “Pai e Filho” nas observações, no plano ativo ou em um serviço concluído.',
     all: 'Todos os clientes não arquivados com telefone brasileiro em formato válido.',
   };
@@ -48,14 +51,17 @@ function CampaignsEditor({ clients, appointments, org }: CampaignsViewProps) {
       </header>
       <section className={panel + ' space-y-3'}>
         <label htmlFor="campaign-audience" className="block text-sm font-bold text-white">Público</label>
-        <select id="campaign-audience" value={audience} onChange={event => { setAudience(event.target.value as CampaignAudience); setReviewId(null); }} className="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-white">
-          <option value="inactive">Clientes inativos</option><option value="subscribers">Assinantes</option><option value="father-son">Pai & Filho</option><option value="all">Todos os clientes</option>
+        <select id="campaign-audience" value={activeAudience} onChange={event => { setAudience(event.target.value as CampaignAudience); setReviewId(null); }} className="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-white">
+          <option value="inactive">Clientes inativos</option>
+          <option value="subscribers">Assinantes</option>
+          {!term.isSalon && <option value="father-son">Pai &amp; Filho</option>}
+          <option value="all">Todos os clientes</option>
         </select>
-        <p className="text-sm text-slate-400">{descriptions[audience]}</p>
+        <p className="text-sm text-slate-400">{descriptions[activeAudience]}</p>
         <label htmlFor="campaign-message" className="block text-sm font-bold text-white">Mensagem</label>
         <textarea id="campaign-message" value={message} onChange={event => updateMessage(event.target.value)} rows={4} className="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-white" />
         <p role="status" className={saveStatus === 'error' ? 'text-sm text-amber-400' : 'text-sm text-emerald-300'}>
-          {saveStatus === 'error' ? 'Não foi possível recuperar ou salvar o rascunho neste navegador. Copie a mensagem antes de sair.' : saveStatus === 'saved' ? 'Rascunho salvo neste navegador.' : 'Salvamento automático por barbearia e por público neste navegador.'}
+          {saveStatus === 'error' ? 'Não foi possível recuperar ou salvar o rascunho neste navegador. Copie a mensagem antes de sair.' : saveStatus === 'saved' ? 'Rascunho salvo neste navegador.' : `Salvamento automático por ${term.businessShortLower} e por público neste navegador.`}
         </p>
         <p className="text-xs text-slate-400">Use {'{cliente}'} e {'{barbearia}'} para personalizar. Os rascunhos não são sincronizados com outros dispositivos; limpar os dados do navegador os remove. Contate apenas clientes que autorizaram comunicações.</p>
         <p className="text-sm text-emerald-300" role="status">{selected.length} cliente(s) disponível(is) com telefone válido.</p>

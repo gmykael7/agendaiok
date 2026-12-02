@@ -22,9 +22,9 @@ export function LandingPromoVideo() {
   return (
     <section aria-labelledby="promo-video-title" className="mx-auto w-full max-w-7xl px-4 pb-20 sm:px-6 lg:px-8">
       <div className="mb-7 text-center">
-        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#FFC400]">Veja em ação</p>
-        <h2 id="promo-video-title" className="mt-3 text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">Conheça o AgendAI em 30 segundos</h2>
-        <p className="mt-3 text-sm text-slate-400">Uma visão da agenda, dos atendimentos e dos resultados em um só lugar.</p>
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[var(--public-muted)]">Veja em ação</p>
+        <h2 id="promo-video-title" className="mt-3 text-3xl font-black tracking-[-0.035em] text-[var(--public-text)] sm:text-4xl">Conheça o AgendAI em 30 segundos</h2>
+        <p className="mt-3 text-sm text-[var(--public-muted)]">Uma visão da agenda, dos atendimentos e dos resultados em um só lugar.</p>
       </div>
       <div ref={containerRef} className="overflow-hidden rounded-2xl border border-white/15 bg-[#050912] shadow-2xl sm:rounded-[28px]" style={{ aspectRatio: '1920 / 1150' }}>
         {shouldLoad && (

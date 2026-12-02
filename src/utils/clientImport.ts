@@ -1,4 +1,3 @@
-import * as XLSX from 'xlsx';
 import { Client } from '../types';
 import { dedupeClients, normalizeClientPhone } from './clients';
 
@@ -164,36 +163,19 @@ export interface SpreadsheetValidationResult {
 /**
  * Analisa e extrai os cabeçalhos de uma planilha Excel.
  */
-export const extractSheetHeaders = (sheet: XLSX.WorkSheet): string[] => {
-  const range = XLSX.utils.decode_range(sheet['!ref'] || 'A1:A1');
-  const headers: string[] = [];
-  for (let c = range.s.c; c <= range.e.c; c += 1) {
-    const cellAddress = XLSX.utils.encode_cell({ r: range.s.r, c });
-    const cell = sheet[cellAddress];
-    if (cell && cell.v !== undefined && cell.v !== null) {
-      headers.push(String(cell.v).trim());
-    }
-  }
-  return headers;
-};
+export type SpreadsheetRows = unknown[][];
+
+export const extractSheetHeaders = (rows: SpreadsheetRows): string[] =>
+  (rows[0] || []).map((value) => String(value ?? '').trim());
 
 /**
  * Valida a planilha de clientes, filtra colunas sensíveis e normaliza os dados permitidos.
  */
 export const parseAndValidateClientWorkbook = (
-  workbook: XLSX.WorkBook
+  rows: SpreadsheetRows
 ): SpreadsheetValidationResult => {
-  const sheetName = workbook.SheetNames[0];
-  if (!sheetName) {
-    throw new Error('A planilha não possui abas disponíveis.');
-  }
-
-  const sheet = workbook.Sheets[sheetName];
-  if (!sheet) {
-    throw new Error('Não foi possível ler a aba da planilha.');
-  }
-
-  const detectedColumns = extractSheetHeaders(sheet);
+  if (!Array.isArray(rows) || rows.length === 0) throw new Error('A planilha não possui dados disponíveis.');
+  const detectedColumns = extractSheetHeaders(rows);
   const normalizedHeaders = detectedColumns.map(normalizeImportHeader);
 
   // Identifica colunas sensíveis presentes no arquivo
@@ -209,15 +191,14 @@ export const parseAndValidateClientWorkbook = (
     throw new Error('A planilha precisa conter a coluna "Nome" para cadastrar os clientes.');
   }
 
-  const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-    defval: '',
-    raw: false,
-  });
+  const dataRows = rows.slice(1).map((values) =>
+    Object.fromEntries(detectedColumns.map((header, index) => [header, String(values?.[index] ?? '').trim()]))
+  );
 
   const importedClients: SafeImportedClient[] = [];
   let invalidRowsCount = 0;
 
-  rows.forEach((row) => {
+  dataRows.forEach((row) => {
     const rawName = readImportValue(row, ['Nome', 'Nome Completo', 'Cliente']);
     const name = rawName.replace(/\s+/g, ' ').trim();
     if (!name) {

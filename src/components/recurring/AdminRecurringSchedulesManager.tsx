@@ -21,6 +21,8 @@ import {
 import type { Barber, Organization, RecurringFrequency, RecurringSchedule, RecurringStatus, Service, Client } from '../../types';
 import { formatPhoneBR, buildWhatsAppUrl } from '../../utils/whatsapp';
 import { getAuthToken } from '../../services/cloudSync';
+import { getBusinessTerminology } from '../../utils/businessType';
+import { markClientAsFixed, normalizeClientPhone } from '../../utils/clients';
 import {
   DAY_NAMES,
   getDayOfWeekLabel,
@@ -37,6 +39,8 @@ interface AdminRecurringSchedulesManagerProps {
   barbers: Barber[];
   services: Service[];
   clients?: Client[];
+  setClients?: React.Dispatch<React.SetStateAction<Client[]>>;
+  onCloudSnapshotCommitted?: (updatedAt: string) => void;
   appointments?: any[];
 }
 
@@ -48,8 +52,11 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
   barbers,
   services,
   clients = [],
+  setClients,
+  onCloudSnapshotCommitted,
   appointments = [],
 }) => {
+  const term = getBusinessTerminology(org);
   const [filterFrequency, setFilterFrequency] = useState<'ALL' | 'WEEKLY' | 'BIWEEKLY'>('ALL');
   const [filterStatus, setFilterStatus] = useState<'ALL' | 'ACTIVE' | 'PAUSED'>('ALL');
   const [search, setSearch] = useState('');
@@ -61,6 +68,8 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
   // Campos do formulário
   const [formClientName, setFormClientName] = useState('');
   const [formClientPhone, setFormClientPhone] = useState('');
+  const [selectedClientId, setSelectedClientId] = useState('');
+  const [showClientSuggestions, setShowClientSuggestions] = useState(false);
   const [formBarberId, setFormBarberId] = useState(barbers[0]?.id || '');
   const [formServiceId, setFormServiceId] = useState(services[0]?.id || '');
   const [formDayOfWeek, setFormDayOfWeek] = useState<number>(5); // Sexta padrão
@@ -69,6 +78,35 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
   const [formAnchorDate, setFormAnchorDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionError, setActionError] = useState('');
+
+  const clientSuggestions = useMemo(() => {
+    const nameQuery = formClientName.trim().toLocaleLowerCase('pt-BR');
+    const phoneQuery = normalizePhoneOnlyDigits(formClientPhone);
+    if (!nameQuery && phoneQuery.length < 2) return [];
+    return clients
+      .filter((client) => !client.org_id || client.org_id === org.id)
+      .filter((client) => {
+        const matchesName = nameQuery && client.name.toLocaleLowerCase('pt-BR').includes(nameQuery);
+        const matchesPhone = phoneQuery && normalizePhoneOnlyDigits(client.phone).includes(phoneQuery);
+        return Boolean(matchesName || matchesPhone);
+      })
+      .slice(0, 6);
+  }, [clients, formClientName, formClientPhone, org.id]);
+  const matchedClient = useMemo(() => {
+    const phone = normalizeClientPhone(formClientPhone);
+    if (phone) {
+      return clients.find((client) =>
+        (!client.org_id || client.org_id === org.id) && normalizeClientPhone(client.phone) === phone
+      );
+    }
+    const name = formClientName.trim().toLocaleLowerCase('pt-BR');
+    return name ? clients.find((client) =>
+      (!client.org_id || client.org_id === org.id) &&
+      !normalizeClientPhone(client.phone) &&
+      client.name.trim().toLocaleLowerCase('pt-BR') === name
+    ) : undefined;
+  }, [clients, formClientName, formClientPhone, org.id]);
 
   // Lista filtrada
   const filteredSchedules = useMemo(() => {
@@ -98,6 +136,8 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
     setEditingSchedule(null);
     setFormClientName('');
     setFormClientPhone('');
+    setSelectedClientId('');
+    setShowClientSuggestions(false);
     setFormBarberId(barbers[0]?.id || '');
     setFormServiceId(services[0]?.id || '');
     setFormDayOfWeek(5);
@@ -113,6 +153,9 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
     setEditingSchedule(schedule);
     setFormClientName(schedule.client_name);
     setFormClientPhone(formatPhoneBR(schedule.client_phone));
+    const matchingClient = clients.find((client) => normalizeClientPhone(client.phone) === normalizeClientPhone(schedule.client_phone));
+    setSelectedClientId(matchingClient?.id || '');
+    setShowClientSuggestions(false);
     setFormBarberId(schedule.professional_id);
     setFormServiceId(schedule.service_id);
     setFormDayOfWeek(schedule.day_of_week);
@@ -121,6 +164,14 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
     setFormAnchorDate(schedule.anchor_date);
     setFormError('');
     setIsModalOpen(true);
+  };
+
+  const selectClient = (client: Client) => {
+    setFormClientName(client.name);
+    setFormClientPhone(formatPhoneBR(client.phone));
+    setSelectedClientId(client.id);
+    setShowClientSuggestions(false);
+    setFormError('');
   };
 
   // Alternar pausa / reativação
@@ -137,6 +188,8 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
         body: JSON.stringify({ id: schedule.id, status: nextStatus }),
       });
       if (res.ok) {
+        const data = await res.json().catch(() => ({})) as { updated_at?: string };
+        if (data.updated_at) onCloudSnapshotCommitted?.(data.updated_at);
         setRecurringSchedules((prev) =>
           prev.map((s) => (s.id === schedule.id ? { ...s, status: nextStatus } : s))
         );
@@ -148,6 +201,7 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
 
   // Remover contrato
   const handleDelete = async (schedule: RecurringSchedule) => {
+    setActionError('');
     if (!window.confirm(`Tem certeza que deseja remover o cliente fixo ${schedule.client_name}?`)) {
       return;
     }
@@ -160,10 +214,32 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
         },
       });
       if (res.ok) {
+        const data = await res.json().catch(() => ({})) as { updated_at?: string };
+        if (data.updated_at) onCloudSnapshotCommitted?.(data.updated_at);
+        const hasAnotherSchedule = recurringSchedules.some((other) => {
+          if (other.id === schedule.id || (other.status !== 'ACTIVE' && other.status !== 'PAUSED')) return false;
+          const otherPhone = normalizePhoneOnlyDigits(other.client_phone);
+          const phone = normalizePhoneOnlyDigits(schedule.client_phone);
+          return phone && otherPhone
+            ? phone === otherPhone
+            : other.client_name.trim().toLocaleLowerCase('pt-BR') === schedule.client_name.trim().toLocaleLowerCase('pt-BR');
+        });
         setRecurringSchedules((prev) => prev.filter((s) => s.id !== schedule.id));
+        setClients?.((prev) => prev.map((client) => {
+          const clientPhone = normalizePhoneOnlyDigits(client.phone);
+          const sameClient = schedule.client_phone
+            ? clientPhone === normalizePhoneOnlyDigits(schedule.client_phone)
+            : client.name.trim().toLocaleLowerCase('pt-BR') === schedule.client_name.trim().toLocaleLowerCase('pt-BR');
+          return sameClient && !hasAnotherSchedule && (!client.org_id || client.org_id === org.id)
+            ? { ...client, fixed_client: false }
+            : client;
+        }));
+      } else {
+        const data = await res.json().catch(() => ({})) as { error?: string };
+        setActionError(data.error || 'Não foi possível remover este cliente fixo.');
       }
-    } catch (e) {
-      console.warn('Erro ao deletar:', e);
+    } catch {
+      setActionError('Falha de conexão ao remover o cliente fixo. Tente novamente.');
     }
   };
 
@@ -224,6 +300,7 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
 
       const data = await res.json() as any;
       if (res.ok && data.success) {
+        if (data.updated_at) onCloudSnapshotCommitted?.(data.updated_at);
         const savedSchedule: RecurringSchedule = data.schedule || {
           ...candidate,
           id: editingSchedule?.id || `rec-${Date.now()}`,
@@ -236,6 +313,11 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
           }
           return [savedSchedule, ...prev];
         });
+        setClients?.((current) => markClientAsFixed(current, {
+          name: savedSchedule.client_name,
+          phone: savedSchedule.client_phone,
+          org_id: org.id,
+        }));
 
         setIsModalOpen(false);
       } else {
@@ -250,6 +332,11 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
 
   return (
     <div className="space-y-4">
+      {actionError && (
+        <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm font-semibold text-rose-200">
+          {actionError}
+        </div>
+      )}
       {/* Header com métricas e botão de criar */}
       <div className="rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-[#121B2E] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
         <div>
@@ -332,9 +419,9 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
               className="mt-0.5 rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-purple-600 focus:ring-purple-500"
             />
             <div className="text-xs">
-              <span className="font-semibold text-slate-900 dark:text-white block">Enviar alerta no WhatsApp do barbeiro com o feedback do cliente</span>
+              <span className="font-semibold text-slate-900 dark:text-white block">Enviar alerta no WhatsApp do {term.professionalSingularLower} com o feedback do cliente</span>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                Notifica imediatamente o profissional e a barbearia assim que um horário for liberado.
+                Notifica imediatamente o {term.professionalSingularLower} e {term.definiteArticle} assim que um horário for liberado.
               </span>
             </div>
           </label>
@@ -553,7 +640,8 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
                     type="text"
                     required
                     value={formClientName}
-                    onChange={(e) => setFormClientName(e.target.value)}
+                    onFocus={() => setShowClientSuggestions(true)}
+                    onChange={(e) => { setFormClientName(e.target.value); setSelectedClientId(''); setShowClientSuggestions(true); }}
                     placeholder="Nome completo"
                     className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-800 dark:bg-[#070B14] dark:text-white dark:placeholder-slate-600"
                   />
@@ -566,12 +654,39 @@ export const AdminRecurringSchedulesManager: React.FC<AdminRecurringSchedulesMan
                     type="tel"
                     required
                     value={formClientPhone}
-                    onChange={(e) => setFormClientPhone(formatPhoneBR(e.target.value))}
+                    onFocus={() => setShowClientSuggestions(true)}
+                    onChange={(e) => { setFormClientPhone(formatPhoneBR(e.target.value)); setSelectedClientId(''); setShowClientSuggestions(true); }}
                     placeholder="(84) 99999-0000"
                     className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-emerald-500 focus:bg-white dark:border-slate-800 dark:bg-[#070B14] dark:text-white dark:placeholder-slate-600 font-mono"
                   />
                 </div>
               </div>
+              {showClientSuggestions && clientSuggestions.length > 0 && (
+                <div role="listbox" aria-label="Clientes cadastrados" className="-mt-2 max-h-44 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-lg dark:border-slate-700 dark:bg-[#111a2a]">
+                  {clientSuggestions.map((client) => (
+                    <button
+                      key={client.id}
+                      type="button"
+                      role="option"
+                      aria-selected={selectedClientId === client.id}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => selectClient(client)}
+                      className="flex w-full items-center justify-between gap-3 border-b border-slate-100 px-3 py-2.5 text-left last:border-0 hover:bg-emerald-50 dark:border-slate-800 dark:hover:bg-emerald-500/10"
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-xs font-bold text-slate-900 dark:text-white">{client.name}</span>
+                        <span className="block text-[11px] text-slate-500 dark:text-slate-400">{client.phone || 'Sem telefone cadastrado'}</span>
+                      </span>
+                      <Check className="h-4 w-4 shrink-0 text-emerald-500" />
+                    </button>
+                  ))}
+                </div>
+              )}
+              {formClientName.trim() && normalizePhoneOnlyDigits(formClientPhone).length >= 10 && (
+                <p role="status" className={`-mt-2 text-[11px] font-semibold ${matchedClient ? 'text-emerald-600 dark:text-emerald-400' : 'text-sky-700 dark:text-sky-300'}`}>
+                  {matchedClient ? `Cliente cadastrado: ${matchedClient.name}. O horário será vinculado a este cadastro.` : 'Novo cliente: será cadastrado no sistema e nos clientes fixos ao salvar.'}
+                </p>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

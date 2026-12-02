@@ -1,5 +1,5 @@
 const OFFICIAL_APP_URL = 'https://meuagendai.fun/';
-const APP_SHELL_CACHE = 'agendai-app-shell-v1';
+const APP_SHELL_CACHE = 'agendai-app-shell-v4';
 
 const isCacheableAppRequest = (request, url) =>
   request.method === 'GET'

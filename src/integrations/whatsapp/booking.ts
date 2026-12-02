@@ -74,6 +74,15 @@ export const normalizeClientPhone = (value: unknown): string => {
   return digits;
 };
 
+const phonesMatch = (left: unknown, right: unknown): boolean => {
+  const a = normalizeClientPhone(left);
+  const b = normalizeClientPhone(right);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  // Compatibilidade com snapshots antigos que salvaram DDI/zero extra.
+  return a.length >= 10 && b.length >= 10 && (a.endsWith(b) || b.endsWith(a));
+};
+
 const normalizeClientName = (value: unknown): string => String(value || '').trim().toLowerCase();
 
 const dedupeClientRecords = (clients: any[]): any[] => {
@@ -118,11 +127,12 @@ const MAX_BOOKING_RETRIES = 3;
 export function findCustomerAppointments(payload: StoredPayload, clientPhone: string, now = new Date()): any[] {
   const phoneKey = normalizeClientPhone(clientPhone);
   if (!phoneKey) return [];
-  const today = localDateKey(now);
+  const timeZone = String(payload.org?.timezone || 'America/Fortaleza');
+  const today = localDateKey(now, timeZone);
   const appointments = Array.isArray(payload.appointments) ? payload.appointments : [];
   return appointments
     .filter((a: any) => {
-      if (normalizeClientPhone(a.client_phone) !== phoneKey) return false;
+      if (!phonesMatch(a.client_phone ?? a.clientPhone ?? a.phone, phoneKey)) return false;
       if (a.status === 'canceled' || a.status === 'no_show') return false;
       return String(a.date || '') >= today;
     })

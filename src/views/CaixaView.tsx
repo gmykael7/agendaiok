@@ -1,6 +1,7 @@
+import { appConfirm, appToast } from "../components/common/ConfirmDialog";
 import { Modal } from "../components/common/Modal";
 import React, { useEffect, useMemo, useState } from 'react';
-import { Wallet, DollarSign, ArrowUpRight, CreditCard, QrCode, Banknote, Users, Percent, History, Clock3, CalendarDays, BarChart3, ArrowRight, Boxes, PlusCircle, MinusCircle, X, Save, Sparkles, ChevronDown } from 'lucide-react';
+import { Wallet, DollarSign, ArrowUpRight, CreditCard, QrCode, Banknote, Users, Percent, History, Clock3, BarChart3, ArrowRight, Boxes, PlusCircle, MinusCircle, X, Save, ChevronDown, Trash2 } from 'lucide-react';
 import { Appointment, Barber, ProductSale, Organization, CashMovement } from '../types';
 import { BarberAvatar } from '../components/common/BarberAvatar';
 
@@ -114,6 +115,13 @@ export const CaixaView: React.FC<CaixaViewProps> = ({ appointments, barbers, pro
     setMovementAmount('');
     setMovementDescription('');
     setMovementModal(null);
+    appToast(movementModal === 'entry' ? 'Entrada adicionada ao caixa!' : 'Retirada registrada no caixa!');
+  };
+
+  const removeCashMovement = async (movement: CashMovement) => {
+    if (!await appConfirm(`Excluir a movimentação "${movement.description}" de R$ ${Number(movement.amount).toFixed(2)}?`, { danger: true })) return;
+    setOrg(current => ({ ...current, cash_movements: (current.cash_movements || []).filter(item => item.id !== movement.id) }));
+    appToast('Movimentação removida do caixa.');
   };
 
   // Os fechamentos anteriores permanecem disponíveis porque são reconstruídos a partir
@@ -264,7 +272,8 @@ export const CaixaView: React.FC<CaixaViewProps> = ({ appointments, barbers, pro
           {barbers.map(barber => {
             const barberAppointments = todayCompleted.filter(item => item.barber_id === barber.id);
             const gross = barberAppointments.reduce((acc, curr) => acc + Number(curr.price || 0), 0);
-            const commission = (gross * Number(barber.commission_rate || 0)) / 100;
+            const rate = barber.solo_owner ? 0 : Number(barber.commission_rate || 0);
+            const commission = (gross * rate) / 100;
 
             return (
               <div key={barber.id} className="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -272,7 +281,7 @@ export const CaixaView: React.FC<CaixaViewProps> = ({ appointments, barbers, pro
                   <BarberAvatar name={barber.full_name} avatarUrl={barber.avatar_url} size="md" />
                   <div>
                     <h4 className="font-bold text-white text-sm">{barber.full_name}</h4>
-                    <p className="text-xs text-slate-400 mt-0.5">{barberAppointments.length} atendimentos • <strong className="text-amber-400">{barber.commission_rate}%</strong></p>
+                    <p className="text-xs text-slate-400 mt-0.5">{barberAppointments.length} atendimentos • <strong className="text-amber-400">{barber.solo_owner ? 'Atende sozinho (0%)' : `${rate}%`}</strong></p>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3 sm:flex sm:items-center sm:gap-6">
@@ -283,6 +292,45 @@ export const CaixaView: React.FC<CaixaViewProps> = ({ appointments, barbers, pro
             );
           })}
         </div>
+      </div>
+
+      <div className="bg-[#121B2E] border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-white">Movimentações Manuais de Hoje</h3>
+            <p className="text-xs text-slate-400 mt-1">Entradas e retiradas lançadas no caixa atual.</p>
+          </div>
+          <span className="text-xs font-mono text-slate-400">{cashMovements.length} {cashMovements.length === 1 ? 'registro' : 'registros'}</span>
+        </div>
+        {cashMovements.length === 0 ? (
+          <div className="rounded-2xl bg-[#0B1120] border border-slate-800 p-5 text-center text-xs text-slate-400">
+            Nenhuma entrada ou retirada manual lançada hoje.
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-800/70 rounded-2xl border border-slate-800 bg-[#0B1120]">
+            {cashMovements.map(item => (
+              <div key={item.id} className="flex items-center justify-between gap-3 px-4 py-3 text-xs">
+                <div className="min-w-0">
+                  <p className="font-bold text-white truncate">{item.description}</p>
+                  <p className="text-[11px] text-slate-400 mt-0.5">{item.time} • {item.type === 'entry' ? 'Entrada' : 'Retirada'}</p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className={`font-black font-mono text-sm ${item.type === 'entry' ? 'text-emerald-300' : 'text-rose-300'}`}>
+                    {item.type === 'entry' ? '+' : '-'} R$ {Number(item.amount).toFixed(2)}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => removeCashMovement(item)}
+                    aria-label={`Excluir movimentação ${item.description}`}
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-rose-400 hover:bg-rose-500/10 hover:text-rose-300 transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" strokeWidth={2} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="bg-[#121B2E] border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-lg space-y-4">
@@ -373,8 +421,8 @@ export const CaixaView: React.FC<CaixaViewProps> = ({ appointments, barbers, pro
       </div>
 
       {movementModal && (
-        <Modal label="Movimentação de caixa" onClose={() => setMovementModal(null)} className="fixed inset-0 z-[220] bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 app-mobile-modal" onClick={() => setMovementModal(null)}>
-          <div className="modal-shell-fixed w-full sm:max-w-md max-h-[100dvh] sm:max-h-[88dvh] rounded-t-3xl sm:rounded-3xl border border-slate-700 bg-[#0b1426] shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <Modal label="Movimentação de caixa" onClose={() => setMovementModal(null)} className="fixed inset-0 z-[220] bg-black/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 app-mobile-modal">
+          <div className="modal-shell-fixed w-full sm:max-w-md max-h-[100dvh] sm:max-h-[88dvh] rounded-t-3xl sm:rounded-3xl border border-slate-700 bg-[#0b1426] shadow-2xl">
             <div className="modal-static-header sticky top-0 z-10 bg-[#0b1426]/98 backdrop-blur border-b border-slate-800 p-4 sm:p-5 flex items-center justify-between">
               <div><h3 className="text-lg font-black text-white flex items-center gap-2">{movementModal === 'entry' ? <PlusCircle className="w-5 h-5 text-emerald-300" /> : <MinusCircle className="w-5 h-5 text-rose-300" />}{movementModal === 'entry' ? 'Adicionar ao caixa' : 'Retirar do caixa'}</h3><p className="text-xs text-slate-500 mt-1">Movimentação manual do caixa de hoje.</p></div>
               <button aria-label="Fechar janela" type="button" onClick={() => setMovementModal(null)} className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 min-w-[44px] min-h-[44px] inline-flex items-center justify-center"><X className="w-4 h-4" /></button>

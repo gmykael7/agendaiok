@@ -6,7 +6,7 @@ import { PageSeo } from '../components/common/PageSeo';
 
 export const TermsOfServiceView: React.FC = () => {
   return (
-    <main className="min-h-screen bg-[#070B14] text-slate-200 py-10 px-4 sm:px-6 lg:px-8">
+    <main className="min-h-screen min-h-[100dvh] bg-[#0B0D13] text-slate-200 py-10 px-4 sm:px-6 lg:px-8">
       <PageSeo title="Termos de Serviço | AgendAI" description="Consulte as condições de uso, responsabilidades e regras da plataforma de gestão e agendamento AgendAI." path="/termos" structuredData={{ '@context': 'https://schema.org', '@type': 'WebPage', name: 'Termos de Serviço do AgendAI', url: 'https://meuagendai.fun/termos', inLanguage: 'pt-BR' }} />
       <div className="max-w-3xl mx-auto space-y-8">
         {/* CABEÇALHO */}

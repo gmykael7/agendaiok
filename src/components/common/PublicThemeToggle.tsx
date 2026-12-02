@@ -16,11 +16,14 @@ export const PublicThemeToggle = ({ mode, onChange, className = '' }: PublicThem
     <button
       type="button"
       onClick={() => onChange(nextMode)}
-      className={`public-theme-toggle inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition-colors ${className}`}
+      className={`public-theme-toggle inline-flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20 ${className}`}
       aria-label={isLight ? 'Ativar modo escuro' : 'Ativar modo claro'}
       title={isLight ? 'Ativar modo escuro' : 'Ativar modo claro'}
     >
-      {isLight ? <Moon className="h-4 w-4" aria-hidden="true" /> : <Sun className="h-4 w-4" aria-hidden="true" />}
+      <span className="icon-swap" aria-hidden="true">
+        <Moon className="h-4 w-4" strokeWidth={2} aria-hidden={!isLight} />
+        <Sun className="h-4 w-4" strokeWidth={2} aria-hidden={isLight} />
+      </span>
     </button>
   );
 };

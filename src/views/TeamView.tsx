@@ -1,4 +1,4 @@
-import { appConfirm } from '../components/common/ConfirmDialog';
+import { appConfirm, appToast } from '../components/common/ConfirmDialog';
 import { Modal } from "../components/common/Modal";
 import React, { useState } from 'react';
 import { 
@@ -9,6 +9,7 @@ import { Barber, Appointment, Organization } from '../types';
 import { BarberAvatar } from '../components/common/BarberAvatar';
 import { activeProfessionals, hasPaidTeamPlan, FREE_TEAM_LIMIT_MESSAGE, TEAM_PLAN_PRICE_LABEL } from '../utils/tenantPlan';
 import { TEAM_UPGRADE_URL } from '../config/urls';
+import { getBusinessTerminology } from '../utils/businessType';
 
 interface TeamViewProps {
   org: Organization;
@@ -26,6 +27,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
   const [showModal, setShowModal] = useState(false);
   const [showUpgrade, setShowUpgrade] = useState(false);
   const paidTeam = hasPaidTeamPlan(org);
+  const term = getBusinessTerminology(org);
   const activeCount = activeProfessionals(barbers).length;
   const requiresUpgrade = !paidTeam && activeCount >= 1;
   const [editingBarber, setEditingBarber] = useState<Barber | null>(null);
@@ -44,7 +46,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
     if (requiresUpgrade) { setShowUpgrade(true); return; }
     setEditingBarber(null);
     setFullName('');
-    setRole('Barbeiro Especialista');
+    setRole(term.defaultRole);
     setCommissionRate(50);
     setSoloOwner(false);
     setPhone('');
@@ -73,11 +75,11 @@ export const TeamView: React.FC<TeamViewProps> = ({
     if (!editingBarber && requiresUpgrade) { setShowModal(false); setShowUpgrade(true); return; }
 
     if (editingBarber) {
-      // Atualizar barbeiro existente
+      // Atualizar profissional existente
       setBarbers(prev => prev.map(b => b.id === editingBarber.id ? {
         ...b,
         full_name: fullName.trim(),
-        role: role.trim() || 'Barbeiro',
+        role: role.trim() || term.defaultRole,
         commission_rate: soloOwner ? 0 : commissionRate,
         solo_owner: soloOwner,
         phone: phone.trim(),
@@ -86,11 +88,11 @@ export const TeamView: React.FC<TeamViewProps> = ({
         specialties: [...new Set(specialties.split(',').map(value => value.trim().slice(0, 60)).filter(Boolean))].slice(0, 8),
       } : b));
     } else {
-      // Criar novo barbeiro (sem foto humana por padrão)
+      // Criar novo profissional (sem foto humana por padrão)
       const newBarber: Barber = {
         id: 'b-' + Date.now(),
         full_name: fullName.trim(),
-        role: role.trim() || 'Barbeiro',
+        role: role.trim() || term.defaultRole,
         commission_rate: soloOwner ? 0 : commissionRate,
         solo_owner: soloOwner,
         phone: phone.trim(),
@@ -123,10 +125,10 @@ export const TeamView: React.FC<TeamViewProps> = ({
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
             <Users className="w-6 h-6 text-emerald-400" />
-            Equipe de Barbeiros & Comissões
+            Equipe de {term.teamTitle}
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            Cadastre os profissionais que atendem no seu estabelecimento e defina as porcentagens de comissão.
+            Cadastre os {term.professionalPluralLower} que atendem no seu estabelecimento e defina as porcentagens de comissão.
           </p>
         </div>
         <button
@@ -134,25 +136,25 @@ export const TeamView: React.FC<TeamViewProps> = ({
           className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-lg shadow-emerald-500/10 shrink-0 active:scale-95"
         >
           <Plus className="w-4 h-4" />
-          <span>Adicionar Barbeiro</span>
+          <span>{term.addProfessional}</span>
         </button>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-700 bg-[#121B2E] p-4">
-        <div><p className="text-sm font-bold text-white">{paidTeam ? 'Plano de equipe ativo' : 'Grátis para 1 barbeiro'}</p><p className="mt-1 text-xs text-slate-400">{paidTeam ? `${activeCount} profissional(is) ativo(s). Sua equipe está liberada.${org.plan === 'team' ? ` Plano Equipe: ${TEAM_PLAN_PRICE_LABEL}.` : ''}` : activeCount > 1 ? `Sua equipe atual foi mantida. Para ampliar, plano Equipe por ${TEAM_PLAN_PRICE_LABEL}.` : `${activeCount}/1 barbeiro ativo · Sem prazo de teste. Equipe: ${TEAM_PLAN_PRICE_LABEL}.`}</p></div>
+        <div><p className="text-sm font-bold text-white">{paidTeam ? 'Plano de equipe ativo' : `Grátis para 1 ${term.professionalSingularLower}`}</p><p className="mt-1 text-xs text-slate-400">{paidTeam ? `${activeCount} profissional(is) ativo(s). Sua equipe está liberada.${org.plan === 'team' ? ` Plano Equipe: ${TEAM_PLAN_PRICE_LABEL}.` : ''}` : activeCount > 1 ? `Sua equipe atual foi mantida. Para ampliar, plano Equipe por ${TEAM_PLAN_PRICE_LABEL}.` : `${activeCount}/1 ${term.professionalSingularLower} ativo · Sem prazo de teste. Equipe: ${TEAM_PLAN_PRICE_LABEL}.`}</p></div>
         {!paidTeam && <a href={TEAM_UPGRADE_URL} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-emerald-400/30 px-4 text-xs font-bold text-emerald-300 hover:bg-emerald-400/10"><Sparkles className="h-4 w-4" />Conhecer plano para equipe</a>}
       </div>
 
       {showUpgrade && <Modal label="Plano para equipe" onClose={() => setShowUpgrade(false)} className="fixed inset-0 z-[220] app-mobile-modal flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"><div className="w-full max-w-md rounded-3xl border border-slate-700 bg-[#121B2E] p-6 text-white shadow-2xl"><div className="flex items-start justify-between gap-4"><Sparkles className="h-8 w-8 text-emerald-400" /><button type="button" aria-label="Fechar" onClick={() => setShowUpgrade(false)} className="flex h-11 w-11 items-center justify-center rounded-xl hover:bg-white/10"><X className="h-5 w-5" /></button></div><h3 className="mt-3 text-xl font-bold">Sua equipe está crescendo</h3><p className="mt-3 text-sm leading-relaxed text-slate-300">{FREE_TEAM_LIMIT_MESSAGE}</p><a href={TEAM_UPGRADE_URL} target="_blank" rel="noreferrer" className="mt-6 flex min-h-12 items-center justify-center rounded-xl bg-emerald-400 px-4 text-sm font-bold text-slate-950 hover:bg-emerald-300">Consultar plano pelo WhatsApp</a><button type="button" onClick={() => setShowUpgrade(false)} className="mt-2 min-h-11 w-full rounded-xl text-xs font-semibold text-slate-300 hover:bg-white/5">Continuar com a equipe atual</button></div></Modal>}
 
-      {/* LISTA DE BARBEIROS OU EMPTY STATE */}
+      {/* LISTA DE PROFISSIONAIS OU EMPTY STATE */}
       {barbers.length === 0 ? (
         <div className="bg-[#121B2E] border border-slate-800 rounded-3xl p-8 sm:p-12 text-center max-w-md mx-auto space-y-4 shadow-xl">
           <div className="w-16 h-16 bg-emerald-500/10 text-emerald-400 rounded-2xl flex items-center justify-center mx-auto border border-emerald-500/20 shadow-sm">
             <Users className="w-8 h-8" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-white">Nenhum barbeiro cadastrado</h3>
+            <h3 className="text-lg font-bold text-white">Nenhum {term.professionalSingularLower} cadastrado</h3>
             <p className="text-xs text-slate-400 mt-1">
               Cadastre o primeiro profissional para que seus clientes possam escolher com quem desejam ser atendidos.
             </p>
@@ -162,11 +164,11 @@ export const TeamView: React.FC<TeamViewProps> = ({
             className="px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-lg shadow-emerald-500/10 active:scale-95 inline-flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
-            Cadastrar Primeiro Barbeiro
+            Cadastrar Primeiro {term.professionalSingular}
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,330px),1fr))] gap-4 sm:gap-5">
           {barbers.map((barber, index) => {
             const concluidos = appointments.filter(a => a.barber_id === barber.id && a.status === 'completed');
             const totalBruto = concluidos.reduce((acc, curr) => acc + curr.price, 0);
@@ -237,6 +239,8 @@ export const TeamView: React.FC<TeamViewProps> = ({
                     step="5"
                     value={barber.commission_rate}
                     onChange={(e) => updateCommissionRate(barber.id, parseInt(e.target.value, 10))}
+                    onMouseUp={() => appToast(`Comissão de ${barber.full_name.split(' ')[0]} salva!`)}
+                    onTouchEnd={() => appToast(`Comissão de ${barber.full_name.split(' ')[0]} salva!`)}
                     className="w-full accent-emerald-500 bg-slate-800 rounded-lg h-2 cursor-pointer"
                   />
                   <div className="flex items-center justify-between gap-2">
@@ -247,8 +251,11 @@ export const TeamView: React.FC<TeamViewProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={() => updateCommissionRate(barber.id, 100)}
-                      className="ml-2 px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[10px] font-black hover:bg-emerald-400 transition-colors shadow-sm active:scale-95"
+                      onClick={() => {
+                        updateCommissionRate(barber.id, 100);
+                        appToast(`Comissão de ${barber.full_name.split(' ')[0]} definida em 100%.`);
+                      }}
+                      className="ml-2 px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800/80 text-slate-300 text-[10px] font-bold hover:text-white hover:bg-slate-700 transition-colors active:scale-95"
                       title="Definir comissão em 100%"
                     >
                       100%
@@ -286,7 +293,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
             <div className="modal-static-header flex justify-between items-center border-b border-slate-800 p-4 sm:p-5 bg-slate-900">
               <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                 <Users className="w-5 h-5 text-emerald-400" />
-                {editingBarber ? 'Editar Barbeiro' : 'Adicionar Novo Barbeiro'}
+                {editingBarber ? `Editar ${term.professionalSingular}` : `Adicionar Novo ${term.professionalSingular}`}
               </h3>
               <button aria-label="Fechar janela" 
                 onClick={() => setShowModal(false)}
@@ -316,11 +323,11 @@ export const TeamView: React.FC<TeamViewProps> = ({
                   <label htmlFor="team-bio" className="block text-xs font-semibold text-slate-300 mb-1">Apresentação pública</label>
                   <textarea id="team-bio" value={bio} onChange={event => setBio(event.target.value)} maxLength={400} rows={3} placeholder="Conte sua experiência e seu estilo de atendimento." className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white" />
                   <label htmlFor="team-specialties" className="block text-xs font-semibold text-slate-300 mt-3 mb-1">Especialidades (separadas por vírgula)</label>
-                  <input id="team-specialties" value={specialties} onChange={event => setSpecialties(event.target.value)} maxLength={480} placeholder="Degradê, barba, corte infantil" className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white" />
+                  <input id="team-specialties" value={specialties} onChange={event => setSpecialties(event.target.value)} maxLength={480} placeholder={term.isSalon ? 'Corte feminino, escova, coloração, manicure' : 'Degradê, barba, corte infantil'} className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white" />
                   <p className="mt-2 text-xs text-slate-400">Até 8 especialidades. Estas informações aparecem para os clientes; não alteram preços nem restringem serviços.</p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label htmlFor="team-field-2" className="block text-xs font-semibold text-slate-300 mb-1">
                       Especialidade / Cargo
@@ -329,7 +336,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
                       type="text"
                       value={role}
                       onChange={(e) => setRole(e.target.value)}
-                      placeholder="Ex: Barbeiro Sênior"
+                      placeholder={term.rolePlaceholder}
                       className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
                     />
                   </div>
@@ -340,7 +347,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
                     </label>
                     <label className="mb-2 flex items-start gap-2.5 rounded-xl border border-slate-800 bg-slate-950 p-3 cursor-pointer">
                       <input type="checkbox" checked={soloOwner} onChange={(e) => { setSoloOwner(e.target.checked); if (e.target.checked) setCommissionRate(0); }} className="mt-0.5 h-5 w-5 accent-emerald-500 cursor-pointer" />
-                      <span><strong className="block text-xs text-white">Atende sozinho</strong><span className="block text-[11px] text-slate-400">O dono é o barbeiro. Sem comissão: o líquido do caixa é o valor que ele recebe.</span></span>
+                      <span><strong className="block text-xs text-white">Atende sozinho</strong><span className="block text-[11px] text-slate-400">O dono é o próprio profissional. Sem comissão: o líquido do caixa é o valor que ele recebe.</span></span>
                     </label>
                     <div className="flex gap-2">
                       <input
@@ -367,7 +374,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
 
                 <div>
                   <label htmlFor="team-field-3" className="block text-xs font-semibold text-slate-300 mb-1">
-                    WhatsApp do Barbeiro
+                    WhatsApp do {term.professionalSingular}
                   </label>
                   <input id="team-field-3"
                     type="tel"
@@ -404,7 +411,7 @@ export const TeamView: React.FC<TeamViewProps> = ({
                   type="submit"
                   className="px-5 py-2 bg-emerald-500 text-slate-950 font-bold rounded-xl text-xs hover:bg-emerald-400 transition-colors shadow-sm active:scale-95"
                 >
-                  {editingBarber ? 'Salvar Alterações' : 'Cadastrar Barbeiro'}
+                  {editingBarber ? 'Salvar Alterações' : `Cadastrar ${term.professionalSingular}`}
                 </button>
               </div>
             </form>

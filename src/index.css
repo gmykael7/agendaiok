@@ -3,15 +3,32 @@
 @tailwind utilities;
 
 :root {
-  --brand-color: #18d4c8;
-  --brand-contrast-color: #07111f;
-  --brand-color-strong: #0fb5c8;
-  --brand-accent: #2f7cf6;
-  --brand-accent-soft: #76a9ff;
-  --app-bg-color: #080e1a;
-  --app-surface-color: #121c2e;
-  --app-surface-dark: #18243b;
-  --app-surface-elevated: #1e2d48;
+  --brand-color: #FFB020;
+  --brand-contrast-color: #07111F;
+  --brand-accent: #FFB020;
+  --brand-accent-text: #FFB020;
+  --brand-accent-soft: rgb(255 176 32 / 0.14);
+  --brand-secondary: #14213D;
+  --brand-highlight: #E1A447;
+  --app-bg-color: #0B0D13;
+  --app-surface-color: #1A1D23;
+  --app-surface-dark: #13151B;
+  --app-surface-elevated: #2B2E34;
+  --app-support-color: #14213D;
+  --app-support-surface: #121E39;
+  --app-support-ink: #F8FAFC;
+  --app-support-muted: #CBD5E1;
+  --app-support-soft: rgb(255 255 255 / 0.06);
+  --app-text-primary: #F1F3F6;
+  --app-text-muted: #9CA3B2;
+  --app-border: rgb(255 255 255 / 0.12);
+  --app-border-color: rgb(255 255 255 / 0.12);
+  --app-border-strong: rgb(255 255 255 / 0.2);
+  --app-border-elevated: rgb(255 255 255 / 0.08);
+}
+
+html[data-app-theme="dark"] {
+  color-scheme: dark;
 }
 
 html,
@@ -20,6 +37,14 @@ body,
   width: 100%;
   min-height: 100%;
   background: var(--app-bg-color);
+}
+
+/* Troca de tema instantânea: evita que dezenas de componentes transicionem juntos. */
+html[data-theme-switching] *,
+html[data-theme-switching] *::before,
+html[data-theme-switching] *::after {
+  transition: none !important;
+  animation: none !important;
 }
 
 #root {
@@ -32,13 +57,42 @@ html {
 
 body {
   margin: 0;
-  font-family: 'Geist', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Montserrat', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   font-optical-sizing: auto;
+  font-weight: 400;
   width: 100%;
   overflow-x: hidden;
   overscroll-behavior-y: none;
   background: var(--app-bg-color);
   -webkit-tap-highlight-color: transparent;
+}
+
+/* Tipografia única do produto: pesos baixos preservam leitura; títulos ganham foco. */
+button,
+input,
+select,
+textarea,
+body {
+  font-family: 'Montserrat', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+
+h1,
+h2,
+h3 {
+  font-family: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+h4,
+h5,
+h6 {
+  font-family: 'Montserrat', ui-sans-serif, system-ui, sans-serif;
+  font-weight: 700;
+}
+
+.font-mono {
+  font-family: 'Montserrat', ui-sans-serif, system-ui, sans-serif !important;
 }
 
 button,
@@ -109,20 +163,19 @@ html[data-app-theme="light"] .product-image-multiply {
   color: #6ee7b7 !important;
 }
 
-/* O painel de experiências usa fundo claro no tema branco: o gradiente escuro
- * original fazia título e descrição perderem contraste na região central. */
+/* Painel de experiências usa superfície calma 60-30-10 sem degradês aleatórios. */
 html[data-app-theme="light"] .services-experience-panel {
-  background: linear-gradient(110deg, #ecfeff 0%, #ffffff 52%, #fffbeb 100%) !important;
-  border-color: #a5e7ef !important;
-  box-shadow: var(--app-shadow-sm) !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .services-experience-panel :where(.text-white) {
-  color: #172033 !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .services-experience-panel :where(.text-slate-400) {
-  color: #475569 !important;
+  color: var(--app-text-muted) !important;
 }
 
 
@@ -163,12 +216,15 @@ html[data-app-theme="light"] .services-experience-panel :where(.text-slate-400) 
   }
 }
 
-/* Paleta dinâmica. As classes existentes continuam funcionando, mas passam a respeitar a cor escolhida. */
+/* Paleta dinâmica 60-30-10. Botões principais usam os 10% de destaque; textos usam tom com contraste WCAG. */
 [class~="text-emerald-400"],
 [class~="text-emerald-300"],
+[class~="text-emerald-200"],
+[class~="text-emerald-100"],
 [class~="hover:text-emerald-400"]:hover,
+[class~="hover:text-emerald-300"]:hover,
 [class~="group-hover:text-emerald-400"]:hover {
-  color: var(--brand-color) !important;
+  color: var(--brand-accent-text) !important;
 }
 
 [class~="bg-emerald-500"],
@@ -177,35 +233,83 @@ html[data-app-theme="light"] .services-experience-panel :where(.text-slate-400) 
   color: var(--brand-contrast-color) !important;
 }
 
+:is(.app-view, .auth-view, .booking-view, .app-mobile-modal) :is(.brand-button-primary, [class~="bg-emerald-500"], [class~="bg-emerald-600"]):disabled {
+  background: var(--app-surface-elevated) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-muted) !important;
+  opacity: 0.9 !important;
+  filter: none !important;
+}
+
 [class~="hover:bg-emerald-400"]:hover,
 [class~="hover:bg-emerald-500"]:hover {
-  filter: brightness(1.08) saturate(1.05);
+  filter: brightness(1.06) saturate(1.04);
 }
 
 [class~="bg-emerald-400"] {
-  background: var(--brand-secondary, color-mix(in srgb, var(--brand-color) 90%, white)) !important;
+  background: var(--brand-color) !important;
   color: var(--brand-contrast-color) !important;
 }
 
-[class~="bg-emerald-500/10"] { background-color: color-mix(in srgb, var(--brand-color) 10%, transparent) !important; }
-[class~="bg-emerald-500/15"] { background-color: color-mix(in srgb, var(--brand-color) 15%, transparent) !important; }
-[class~="bg-emerald-500/20"] { background-color: color-mix(in srgb, var(--brand-color) 20%, transparent) !important; }
-[class~="bg-emerald-500/25"] { background-color: color-mix(in srgb, var(--brand-color) 25%, transparent) !important; }
-[class~="bg-emerald-500/30"] { background-color: color-mix(in srgb, var(--brand-color) 30%, transparent) !important; }
+[class~="bg-emerald-400/5"],
+[class~="bg-emerald-400/[0.06]"],
+[class~="bg-emerald-500/10"],
+[class~="bg-emerald-400/10"],
+[class~="bg-emerald-300/10"] { background-color: color-mix(in srgb, var(--brand-color) 10%, transparent) !important; }
+[class~="bg-emerald-500/15"],
+[class~="bg-emerald-400/15"] { background-color: color-mix(in srgb, var(--brand-color) 14%, transparent) !important; }
+[class~="bg-emerald-500/20"],
+[class~="bg-emerald-400/20"] { background-color: color-mix(in srgb, var(--brand-color) 18%, transparent) !important; }
+[class~="bg-emerald-500/25"] { background-color: color-mix(in srgb, var(--brand-color) 22%, transparent) !important; }
+[class~="bg-emerald-500/30"] { background-color: color-mix(in srgb, var(--brand-color) 26%, transparent) !important; }
 
 [class~="border-emerald-500"],
 [class~="border-emerald-400"] {
   border-color: var(--brand-color) !important;
 }
-[class~="border-emerald-500/20"] { border-color: color-mix(in srgb, var(--brand-color) 20%, transparent) !important; }
-[class~="border-emerald-500/30"] { border-color: color-mix(in srgb, var(--brand-color) 30%, transparent) !important; }
-[class~="border-emerald-500/40"] { border-color: color-mix(in srgb, var(--brand-color) 40%, transparent) !important; }
+[class~="border-emerald-500/20"],
+[class~="border-emerald-400/20"],
+[class~="border-emerald-300/20"] { border-color: color-mix(in srgb, var(--brand-color) 22%, transparent) !important; }
+[class~="border-emerald-400/25"] { border-color: color-mix(in srgb, var(--brand-color) 28%, transparent) !important; }
+[class~="border-emerald-500/30"],
+[class~="border-emerald-400/30"],
+[class~="border-emerald-400/35"] { border-color: color-mix(in srgb, var(--brand-color) 34%, transparent) !important; }
+[class~="border-emerald-500/40"],
+[class~="border-emerald-400/40"] { border-color: color-mix(in srgb, var(--brand-color) 44%, transparent) !important; }
 [class~="focus:border-emerald-500"]:focus { border-color: var(--brand-color) !important; }
 [class~="hover:border-emerald-500"]:hover { border-color: var(--brand-color) !important; }
 
 [class~="shadow-emerald-500/10"],
 [class~="shadow-emerald-500/20"] {
-  --tw-shadow-color: color-mix(in srgb, var(--brand-color) 20%, transparent) !important;
+  --tw-shadow-color: color-mix(in srgb, var(--brand-color) 18%, transparent) !important;
+}
+
+/* Grades de produtos adaptam-se à largura real do contêiner (evita cards comprimidos em Ajustes ou Telas Grandes). */
+.products-workspace {
+  container-type: inline-size;
+}
+
+.products-sell-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+}
+
+@container (min-width: 820px) {
+  .products-sell-layout {
+    grid-template-columns: minmax(0, 1fr) 330px;
+    align-items: start;
+  }
+}
+
+.products-catalog-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 185px), 1fr));
+  gap: 0.875rem;
+}
+
+.products-catalog-grid--wide {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr));
 }
 
 [class~="bg-[#070B14]"] { background-color: var(--app-bg-color) !important; }
@@ -214,105 +318,71 @@ html[data-app-theme="light"] .services-experience-panel :where(.text-slate-400) 
 
 ::selection {
   background: var(--brand-color);
-  color: #020617;
+  color: var(--brand-contrast-color);
 }
 
 
-/* Branding premium */
-/* Branding premium com sistema multi-tonal de paletas */
+/* Branding 60-30-10 com sistema OKLCH */
 .brand-gradient-text {
-  background: var(--brand-gradient, linear-gradient(135deg, var(--brand-color) 0%, var(--brand-secondary) 35%, var(--brand-accent) 70%, var(--brand-highlight) 100%));
-  background: var(--brand-gradient, linear-gradient(135deg in oklch, var(--brand-color) 0%, var(--brand-secondary) 35%, var(--brand-accent) 70%, var(--brand-highlight) 100%));
+  background: var(--brand-gradient, linear-gradient(135deg, var(--app-support-color) 0%, var(--brand-color) 100%));
+  background: var(--brand-gradient, linear-gradient(135deg in oklch, var(--app-support-color) 0%, var(--brand-color) 100%));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .brand-panel {
-  background:
-    radial-gradient(circle at top left, color-mix(in srgb, var(--brand-color) 16%, transparent), transparent 42%),
-    radial-gradient(circle at bottom right, color-mix(in srgb, var(--brand-accent) 14%, transparent), transparent 46%),
-    linear-gradient(180deg, color-mix(in srgb, var(--app-surface-color) 96%, black), var(--app-surface-dark)) !important;
-  border: 1px solid color-mix(in srgb, var(--brand-secondary) 25%, rgba(148,163,184,0.2)) !important;
-  box-shadow: 0 18px 40px rgba(2, 8, 23, 0.38), inset 0 1px 0 color-mix(in srgb, var(--brand-highlight, white) 14%, transparent);
+  background: var(--app-support-soft) !important;
+  border: 1px solid var(--app-border-color) !important;
+  box-shadow: none !important;
 }
 
 .brand-button-primary {
   background: var(--brand-gradient-btn, var(--brand-color)) !important;
   color: var(--brand-contrast-color) !important;
-  box-shadow: 0 12px 28px -4px color-mix(in srgb, var(--brand-color) 35%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--brand-highlight, white) 22%, transparent);
-  transition: filter 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: none !important;
+  border: 1px solid color-mix(in srgb, var(--brand-color) 65%, transparent);
+  transition: filter 0.15s ease, transform 0.15s ease;
 }
 
 .brand-button-primary:hover {
-  filter: brightness(1.08) saturate(1.05);
-  box-shadow: 0 14px 32px -4px color-mix(in srgb, var(--brand-color) 45%, transparent) !important;
+  filter: brightness(1.06) saturate(1.04);
+  box-shadow: none !important;
 }
 
 .brand-button-soft {
-  background: color-mix(in srgb, var(--brand-accent) 14%, transparent) !important;
-  border: 1px solid color-mix(in srgb, var(--brand-accent) 32%, transparent) !important;
-  color: var(--brand-accent) !important;
+  background: var(--app-support-soft) !important;
+  border: 1px solid var(--app-border-color) !important;
+  color: var(--app-text-primary) !important;
 }
 
 .brand-chip {
-  background: var(--brand-gradient-card, linear-gradient(135deg, color-mix(in srgb, var(--brand-color) 16%, transparent), color-mix(in srgb, var(--brand-accent) 16%, transparent))) !important;
-  border: 1px solid color-mix(in srgb, var(--brand-accent) 30%, transparent) !important;
-  color: var(--brand-accent) !important;
+  background: var(--brand-accent-soft) !important;
+  border: 1px solid color-mix(in srgb, var(--brand-color) 32%, transparent) !important;
+  color: var(--brand-accent-text) !important;
 }
 
 .brand-credit {
-  border-top: 1px solid rgba(30, 41, 59, 0.65);
+  border-top: 1px solid var(--app-border-color);
   padding-top: 0.9rem;
 }
 
-[class~="text-emerald-400"],
-[class~="text-emerald-300"],
-[class~="hover:text-emerald-400"]:hover,
-[class~="group-hover:text-emerald-400"]:hover {
-  color: var(--brand-color) !important;
+/* Elementos secundários informativos permanecem no suporte (30%) para não disputar com o CTA (10%) */
+:where(.app-view, .auth-view, .booking-view, .app-sidebar) :is([class~="text-cyan-100"], [class~="text-cyan-200"], [class~="text-cyan-300"], [class~="text-cyan-400"]) {
+  color: var(--app-text-muted) !important;
 }
 
-/* Integração da 3ª cor da paleta (Accent / Destaque secundário) */
-[class~="text-cyan-300"],
-[class~="text-cyan-400"],
-[class~="hover:text-cyan-300"]:hover,
-[class~="hover:text-cyan-400"]:hover {
-  color: var(--brand-accent) !important;
+:where(.app-view, .auth-view, .booking-view, .app-sidebar) :is([class~="bg-cyan-300/10"], [class~="bg-cyan-400/5"], [class~="bg-cyan-400/10"], [class~="bg-cyan-500/10"], [class~="bg-cyan-400/15"], [class~="bg-cyan-500/15"]) {
+  background-color: var(--app-support-soft) !important;
 }
 
-[class~="bg-cyan-400/10"],
-[class~="bg-cyan-500/10"],
-[class~="bg-cyan-400/15"],
-[class~="bg-cyan-500/15"] {
-  background-color: color-mix(in srgb, var(--brand-accent) 14%, transparent) !important;
+:where(.app-view, .auth-view, .booking-view, .app-sidebar) :is([class~="border-cyan-300/30"], [class~="border-cyan-400/15"], [class~="border-cyan-400/20"], [class~="border-cyan-400/25"], [class~="border-cyan-400/30"], [class~="border-cyan-500/20"], [class~="border-cyan-500/30"]) {
+  border-color: var(--app-border-color) !important;
 }
 
-[class~="border-cyan-400/20"],
-[class~="border-cyan-400/30"],
-[class~="border-cyan-500/20"],
-[class~="border-cyan-500/30"] {
-  border-color: color-mix(in srgb, var(--brand-accent) 30%, transparent) !important;
+[class~="border-slate-800"], [class~="border-slate-800/80"], [class~="border-slate-800/60"] {
+  border-color: var(--app-border-color) !important;
 }
-
-/* Integração da 1ª e 2ª cor nos botões e badges principais */
-[class~="bg-emerald-500"],
-[class~="bg-emerald-600"] {
-  background: var(--brand-gradient-btn, var(--brand-color)) !important;
-  color: var(--brand-contrast-color) !important;
-}
-
-[class~="bg-emerald-500/10"] { background-color: color-mix(in srgb, var(--brand-color) 10%, transparent) !important; }
-[class~="bg-emerald-500/15"] { background-color: color-mix(in srgb, var(--brand-color) 15%, transparent) !important; }
-[class~="bg-emerald-500/20"] { background-color: color-mix(in srgb, var(--brand-color) 20%, transparent) !important; }
-[class~="bg-emerald-500/25"] { background-color: color-mix(in srgb, var(--brand-color) 25%, transparent) !important; }
-[class~="bg-emerald-500/30"] { background-color: color-mix(in srgb, var(--brand-color) 30%, transparent) !important; }
-
-[class~="bg-[#070B14]"] { background-color: var(--app-bg-color) !important; }
-[class~="bg-[#121B2E]"] { background-color: var(--app-surface-color) !important; }
-[class~="bg-[#0B1120]"] { background-color: var(--app-surface-dark) !important; }
-[class~="border-slate-800"], [class~="border-slate-800/80"], [class~="border-slate-800/60"] { border-color: rgb(255 255 255 / 0.12) !important; }
 
 
 /* v1.15.7 — Sistema universal de modais responsivos */
@@ -342,8 +412,8 @@ html[data-app-theme="light"] .services-experience-panel :where(.text-slate-400) 
 
 /* 6. Carrossel e listas com rolagem horizontal somem suavemente nas pontas */
 .mask-scroll-x {
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 4% 96%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 4% 96%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15% 85%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 15% 85%, transparent);
 }
 
 /* 7. Troca de ícone com desfoque e transição suave */
@@ -580,14 +650,16 @@ html[data-app-theme="light"] .app-header .notification-count-badge {
 }
 
 /* Cápsula de navegação lateral (Desktop) */
-.desktop-capsule-nav {
-  box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
+.desktop-main-nav {
+  background: var(--app-surface-color);
+  border-color: var(--app-border-color);
+  box-shadow: none;
 }
 
-html[data-app-theme="light"] .desktop-capsule-nav {
-  background: rgba(255, 255, 255, 0.95);
-  border-color: rgba(0, 0, 0, 0.08);
-  box-shadow: 0 16px 36px -6px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.05);
+html[data-app-theme="light"] .desktop-main-nav {
+  background: var(--app-surface-color);
+  border-color: var(--app-border-color);
+  box-shadow: none;
 }
 
 /* Cartões interativos com leve elevação no hover/press */
@@ -689,27 +761,19 @@ html[data-app-theme="light"] .desktop-capsule-nav {
 }
 
 /* ============================================================
-   Refinamento global de UX/UI
-   Uma única linguagem visual para painel, autenticação e agendamento.
+   Refinamento global de UX/UI (60-30-10 & superfícies OKLCH)
    ============================================================ */
 
 :root {
-  --app-bg-color: #050d19;
-  --app-surface-color: #0d1a2d;
-  --app-surface-dark: #081221;
-  --app-surface-elevated: #13233a;
-  --app-border: rgba(105, 130, 164, 0.2);
-  --app-border-strong: rgba(121, 151, 190, 0.3);
-  --app-text-muted: #93a4bc;
-  --app-shadow-sm: 0 1px 2px rgba(1, 7, 18, 0.22);
-  --app-shadow-md: 0 8px 24px rgba(1, 7, 18, 0.24);
-  --app-shadow-lg: 0 18px 48px rgba(1, 7, 18, 0.34);
+  --app-shadow-sm: 0 1px 2px rgba(1, 7, 18, 0.18);
+  --app-shadow-md: 0 8px 24px rgba(1, 7, 18, 0.22);
+  --app-shadow-lg: 0 18px 48px rgba(1, 7, 18, 0.3);
   --app-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body {
   background: var(--app-bg-color);
-  color: #f3f7fb;
+  color: var(--app-text-primary);
 }
 
 button,
@@ -779,9 +843,9 @@ button:disabled,
 .app-header {
   position: sticky;
   z-index: 40;
-  background: #07111f !important;
-  border-color: var(--app-border) !important;
-  box-shadow: 0 1px 0 rgba(148, 163, 184, 0.04) !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none !important;
   backdrop-filter: none;
 }
 
@@ -790,9 +854,9 @@ button:disabled,
 }
 
 .app-sidebar {
-  background: #07111f !important;
-  border-color: var(--app-border) !important;
-  box-shadow: 1px 0 0 rgba(148, 163, 184, 0.04);
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none;
 }
 
 .app-sidebar-nav {
@@ -802,19 +866,19 @@ button:disabled,
 .app-sidebar-item {
   min-height: 3.25rem;
   border: 1px solid transparent;
-  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, transform 180ms var(--app-ease), box-shadow 180ms ease !important;
+  transition: color 180ms ease, background-color 180ms ease, border-color 180ms ease, transform 180ms var(--app-ease) !important;
 }
 
 .app-sidebar-item:hover {
-  border-color: rgba(100, 126, 161, 0.16);
-  background: rgba(21, 36, 58, 0.6) !important;
+  border-color: var(--app-border-color);
+  background: var(--app-support-soft) !important;
 }
 
 .app-sidebar-item[aria-current="page"] {
-  background-color: color-mix(in srgb, var(--brand-color) 16%, transparent) !important;
+  background-color: var(--brand-accent-soft) !important;
   background-image: none !important;
-  border-color: color-mix(in srgb, var(--brand-color) 31%, transparent) !important;
-  box-shadow: inset 3px 0 0 var(--brand-color), 0 10px 28px color-mix(in srgb, var(--brand-color) 7%, transparent) !important;
+  border-color: var(--brand-color) !important;
+  box-shadow: inset 3px 0 0 var(--brand-color) !important;
 }
 
 .app-bottom-nav {
@@ -825,15 +889,15 @@ button:disabled,
 }
 
 .app-bottom-nav-bar {
-  background: #0c1527;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  background: var(--app-surface-elevated);
+  border: 1px solid var(--app-border-elevated);
+  box-shadow: none;
   border-radius: 9999px;
 }
 
 .app-bottom-nav-sliding-pill {
-  background: color-mix(in srgb, var(--brand-color, #10b981) 16%, rgba(15, 23, 42, 0.94));
-  border: 1px solid color-mix(in srgb, var(--brand-color, #10b981) 34%, transparent);
+  background: var(--brand-accent-soft);
+  border: 1px solid var(--brand-color);
   border-radius: 9999px;
   box-shadow: none;
   transform-origin: center center;
@@ -841,83 +905,83 @@ button:disabled,
 }
 
 .app-bottom-nav-item {
-  color: #94a3b8 !important;
+  color: var(--app-text-muted) !important;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
 
 .app-bottom-nav-item:hover {
-  color: #e2e8f0 !important;
+  color: var(--app-text-primary) !important;
 }
 
 .app-bottom-nav-item.is-active {
-  --iconly-cutout: color-mix(in srgb, var(--brand-color, #10b981) 16%, #0f172a);
+  --iconly-cutout: var(--app-surface-elevated);
   --app-surface-color: var(--iconly-cutout);
-  color: var(--brand-color, #34d399) !important;
+  color: var(--brand-accent-text) !important;
   background: transparent !important;
   box-shadow: none !important;
 }
 
 .app-bottom-nav-item.is-active svg {
-  color: var(--brand-color, #34d399) !important;
+  color: var(--brand-accent-text) !important;
 }
 
 .app-content {
   container-type: inline-size;
 }
 
-/* Central do dia: uma superfície própria, legível nas duas aparências. */
+/* Central do dia: superfície neutra e hierarquia 60-30-10 limpa nas duas aparências. */
 .today-command-center {
-  background: #101c30;
-  border-color: rgba(52, 211, 153, 0.24);
+  background: var(--app-surface-color);
+  border-color: var(--app-border-color);
 }
 
 .today-command-center-card {
-  background: rgba(3, 10, 21, 0.52);
-  border-color: rgba(98, 125, 159, 0.22);
+  background: var(--app-surface-dark);
+  border-color: var(--app-border-color);
 }
 
 .today-command-center-action {
-  background: rgba(15, 23, 42, 0.68);
-  border-color: rgba(100, 116, 139, 0.45);
+  background: var(--app-surface-dark);
+  border-color: var(--app-border-color);
 }
 
 .today-command-center-action:hover {
-  border-color: rgba(148, 163, 184, 0.72);
+  border-color: var(--app-border-strong);
 }
 
 .today-command-center-action--primary {
-  background: rgba(16, 185, 129, 0.12);
-  border-color: rgba(52, 211, 153, 0.32);
+  background: var(--brand-color);
+  border-color: var(--brand-color);
+  color: var(--brand-contrast-color);
 }
 
 .today-command-center-action--primary:hover {
-  background: rgba(16, 185, 129, 0.18);
-  border-color: rgba(52, 211, 153, 0.5);
+  filter: brightness(1.06);
 }
 
-/* Cartões e painéis: menos blocos chapados, mais hierarquia. */
+/* Cartões e painéis: 60% superfície calma com borda transparente e profundidade OKLCH. */
 .app-view :where([class~="bg-[#121B2E]"], [class~="bg-[#121B2E]/90"]),
 .auth-view :where([class~="bg-[#121B2E]"]),
 .booking-view :where([class~="bg-[#121B2E]"]) {
-  background: #0d1728 !important;
-  border-color: var(--app-border) !important;
-  box-shadow: var(--app-shadow-sm) !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none !important;
 }
 
 .app-view :where([class~="bg-[#0B1120]"], [class~="bg-[#0B1120]/90"], [class~="bg-[#0B1120]/60"], [class~="bg-[#0A1324]/70"]),
 .auth-view :where([class~="bg-[#0B1120]"]),
 .booking-view :where([class~="bg-[#0B1120]"], [class~="bg-[#0B1120]/60"], [class~="bg-[#0A1324]/70"]) {
-  background: #091425 !important;
-  border-color: rgba(101, 129, 164, 0.2) !important;
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
   box-shadow: none;
 }
 
 .app-view :where([class~="bg-slate-950/45"], [class~="bg-slate-950/40"], [class~="bg-slate-950/60"], [class~="bg-slate-950/70"]),
 .booking-view :where([class~="bg-slate-950/30"], [class~="bg-slate-950/40"], [class~="bg-slate-950/60"]) {
-  background-color: rgba(3, 10, 21, 0.62) !important;
-  border-color: rgba(98, 125, 159, 0.18) !important;
+  background-color: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 .app-view :where([class~="rounded-3xl"][class~="border"], [class~="rounded-2xl"][class~="border"]),
@@ -976,7 +1040,7 @@ button:disabled,
 .appointment-person-card {
   position: relative;
   overflow: hidden;
-  box-shadow: 0 10px 28px rgba(1, 7, 18, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.025) !important;
+  box-shadow: none !important;
 }
 
 .appointment-person-card::before {
@@ -986,15 +1050,15 @@ button:disabled,
   left: 0;
   width: 3px;
   border-radius: 0 999px 999px 0;
-  background: var(--brand-color);
+  background: var(--app-support-color);
   opacity: 0.48;
 }
 
 @media (hover: hover) {
   .appointment-person-card:hover {
     transform: translateY(-1px);
-    border-color: color-mix(in srgb, var(--brand-color) 28%, var(--app-border)) !important;
-    box-shadow: 0 16px 36px rgba(1, 7, 18, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.035) !important;
+    border-color: var(--app-border-strong) !important;
+    box-shadow: none !important;
   }
 }
 
@@ -1060,15 +1124,15 @@ button:disabled,
 .app-view :where([class~="bg-emerald-500"], [class~="bg-emerald-600"]),
 .auth-view :where([class~="bg-emerald-500"], [class~="bg-emerald-600"]),
 .booking-view :where([class~="bg-emerald-500"], [class~="bg-emerald-600"]) {
-  border: 1px solid color-mix(in srgb, var(--brand-color) 54%, white);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--brand-color) 20%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  border: 1px solid color-mix(in srgb, var(--brand-color) 65%, transparent);
+  box-shadow: none !important;
 }
 
 .app-view :where([class~="bg-emerald-500"], [class~="bg-emerald-600"]):hover,
 .auth-view :where([class~="bg-emerald-500"], [class~="bg-emerald-600"]):hover,
 .booking-view :where([class~="bg-emerald-500"], [class~="bg-emerald-600"]):hover {
-  filter: brightness(1.07) saturate(1.06);
-  box-shadow: 0 14px 34px color-mix(in srgb, var(--brand-color) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+  filter: brightness(1.06) saturate(1.04);
+  box-shadow: none !important;
 }
 
 /* Formulários: agrupamento, legibilidade e foco mais claros em todas as telas. */
@@ -1076,49 +1140,50 @@ button:disabled,
 .auth-view :where(input, select, textarea),
 .booking-view :where(input, select, textarea),
 .app-header input {
-  background-color: rgba(3, 10, 21, 0.78) !important;
-  border-color: rgba(105, 133, 168, 0.28) !important;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
+  background-color: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none;
 }
 
 .app-view :where(input, select, textarea):hover,
 .auth-view :where(input, select, textarea):hover,
 .booking-view :where(input, select, textarea):hover,
 .app-header input:hover {
-  border-color: rgba(125, 157, 198, 0.42) !important;
+  border-color: var(--app-border-strong) !important;
 }
 
 .app-view :where(input, select, textarea):focus,
 .auth-view :where(input, select, textarea):focus,
 .booking-view :where(input, select, textarea):focus,
 .app-header input:focus {
-  border-color: color-mix(in srgb, var(--brand-color) 58%, transparent) !important;
+  border-color: color-mix(in srgb, var(--brand-color) 65%, transparent) !important;
 }
 
-/* Modais com separação mais nítida entre cabeçalho, corpo e ações. */
+/* Modais com separação de camadas via elevação de superfície (regra 8). */
 .app-mobile-modal {
-  background: rgba(1, 6, 14, 0.78) !important;
-  backdrop-filter: blur(16px) saturate(120%) !important;
+  background: rgba(5, 8, 15, 0.72) !important;
+  backdrop-filter: blur(14px) saturate(115%) !important;
 }
 
 .app-mobile-modal > * {
-  border-color: var(--app-border-strong) !important;
-  box-shadow: var(--app-shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+  background-color: var(--app-surface-elevated);
+  border-color: var(--app-border-elevated) !important;
+  box-shadow: none !important;
 }
 
 .modal-static-header,
 .modal-sticky-header {
-  background: linear-gradient(180deg, rgba(16, 31, 51, 0.99), rgba(12, 25, 43, 0.98));
-  border-bottom-color: var(--app-border) !important;
+  background: var(--app-surface-elevated);
+  border-bottom-color: var(--app-border-elevated) !important;
 }
 
 .modal-static-footer,
 .modal-fixed-actions {
-  background: linear-gradient(0deg, rgba(12, 25, 43, 0.99), rgba(12, 25, 43, 0.96));
-  border-top-color: var(--app-border) !important;
+  background: var(--app-surface-elevated);
+  border-top-color: var(--app-border-elevated) !important;
 }
 
-/* Autenticação e agendamento público recebem a mesma atmosfera da marca. */
+/* Autenticação e agendamento público recebem a base calma da marca sem exageros. */
 .auth-view::before,
 .booking-view::before,
 .superadmin-view::before {
@@ -1128,16 +1193,16 @@ button:disabled,
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(circle at 16% 8%, color-mix(in srgb, var(--brand-color) 12%, transparent), transparent 29rem),
-    radial-gradient(circle at 88% 90%, color-mix(in srgb, var(--brand-accent) 12%, transparent), transparent 34rem);
+    radial-gradient(circle at 16% 8%, color-mix(in srgb, var(--app-support-color) 8%, transparent), transparent 30rem),
+    radial-gradient(circle at 88% 90%, color-mix(in srgb, var(--brand-color) 6%, transparent), transparent 34rem);
 }
 
 .auth-view > [class~="bg-[#121B2E]"] {
-  box-shadow: var(--app-shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.045) !important;
+  box-shadow: none !important;
 }
 
 .booking-view > div > [class~="bg-[#121B2E]"] {
-  box-shadow: var(--app-shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.045) !important;
+  box-shadow: none !important;
 }
 
 /* Página pública: no desktop, a agenda ocupa uma área de trabalho real. */
@@ -1298,63 +1363,44 @@ button:disabled,
    ============================================================ */
 html[data-app-theme="light"] {
   color-scheme: light;
-  --app-surface-dark: #ffffff;
-  --app-surface-elevated: #eef2f6;
-  --app-border: rgba(100, 116, 139, 0.2);
-  --app-border-strong: rgba(71, 85, 105, 0.32);
-  --app-text-muted: #64748b;
+  --app-border: rgb(0 0 0 / 0.12);
+  --app-border-color: rgb(0 0 0 / 0.12);
+  --app-border-strong: rgb(0 0 0 / 0.22);
+  --app-border-elevated: rgb(0 0 0 / 0.08);
   --app-shadow-sm: 0 8px 24px rgba(15, 23, 42, 0.055);
   --app-shadow-md: 0 18px 48px rgba(15, 23, 42, 0.075);
   --app-shadow-lg: 0 28px 80px rgba(15, 23, 42, 0.1);
 }
 
 html[data-app-theme="light"] body {
-  color: #172033;
-  background: var(--app-bg-color);
+  color: var(--app-text-primary, #14213D);
+  background: var(--app-bg-color, #F1ECE3);
 }
 
-/* Experiências abertas ao cliente: uma base única, independente do tema do salão. */
-.public-platform-view {
-  --public-page-bg: #050912;
-  --public-surface: #0b1424;
-  --public-surface-muted: #101a2c;
-  --public-text: #ffffff;
-  --public-muted: #94a3b8;
-  --public-border: rgba(255, 255, 255, 0.1);
-  --public-header-bg: rgba(5, 9, 18, 0.88);
-  --public-accent: #ffc400;
-  --public-accent-contrast: #07111f;
-}
-
-html[data-app-theme="light"] .public-platform-view {
-  --public-page-bg: #f8fafc;
-  --public-surface: #ffffff;
-  --public-surface-muted: #f1f5f9;
-  --public-text: #172033;
-  --public-muted: #64748b;
-  --public-border: rgba(100, 116, 139, 0.22);
-  --public-header-bg: rgba(255, 255, 255, 0.92);
-  --public-accent: #b45309;
-  --public-accent-contrast: #ffffff;
-}
-
+/* Experiências abertas ao cliente usam os tokens --public-* definidos por theme.ts. */
 .public-theme-toggle {
-  border-color: var(--public-border);
-  background: var(--public-surface-muted);
-  color: var(--public-text);
+  border-color: rgb(255 255 255 / 0.18);
+  background: rgb(255 255 255 / 0.08);
+  color: var(--public-support-ink, #F8FAFC);
 }
 
 .public-theme-toggle:hover {
-  background: var(--public-surface);
-  border-color: color-mix(in srgb, var(--public-accent) 45%, var(--public-border));
+  background: rgb(255 255 255 / 0.16);
+  border-color: color-mix(in srgb, var(--public-accent) 55%, transparent);
 }
 
-html[data-app-theme="light"] .public-platform-view :where(.text-white, .text-slate-100) {
+html[data-app-theme="light"] .public-platform-view :where(.text-white, .text-slate-100):not(.public-dark-surface):not(.public-dark-surface *) {
   color: var(--public-text) !important;
 }
 
+.public-platform-view .public-dark-surface,
+.public-platform-view .public-dark-surface :where(.text-white, .text-slate-100),
+html[data-app-theme="light"] .public-platform-view .public-dark-surface :where(.text-white, .text-slate-100) {
+  color: var(--public-support-ink, #F8FAFC) !important;
+}
+
 html[data-app-theme="light"] .public-platform-view :where(.text-slate-200, .text-slate-300) {
-  color: #475569 !important;
+  color: var(--public-text) !important;
 }
 
 html[data-app-theme="light"] .public-platform-view :where(.text-slate-400, .text-slate-500) {
@@ -1362,13 +1408,18 @@ html[data-app-theme="light"] .public-platform-view :where(.text-slate-400, .text
 }
 
 html[data-app-theme="light"] .public-platform-view :where([class~="text-[#FFC400]"], [class~="text-[#FFD84A]"], [class~="text-[#FFE071]"]) {
-  color: var(--public-accent) !important;
+  color: var(--public-accent-text) !important;
 }
 
-html[data-app-theme="light"] .landing-header,
-html[data-app-theme="light"] .directory-header {
+.public-platform-view :is(.landing-header, .directory-header),
+html[data-app-theme="light"] .public-platform-view :is(.landing-header, .directory-header) {
   background: var(--public-header-bg) !important;
-  border-color: var(--public-border) !important;
+  border-color: rgb(255 255 255 / 0.12) !important;
+}
+
+.public-platform-view :is(.landing-header, .directory-header) :where(.text-white, .text-slate-100, a, span),
+html[data-app-theme="light"] .public-platform-view :is(.landing-header, .directory-header) :where(.text-white, .text-slate-100, span) {
+  color: var(--public-support-ink, #F8FAFC) !important;
 }
 
 html[data-app-theme="light"] .landing-view :where([class~="bg-[#0B1424]"], [class~="bg-[#0B1424]/75"]),
@@ -1379,154 +1430,125 @@ html[data-app-theme="light"] .directory-search-card {
   box-shadow: var(--app-shadow-sm);
 }
 
-html[data-app-theme="light"] .landing-view :where([class~="bg-white/[0.018]"], [class~="bg-white/[0.028]"], [class~="bg-white/[0.03]"], [class~="bg-white/[0.04]"], [class~="bg-white/[0.045]"], [class~="bg-white/5"]),
+html[data-app-theme="light"] .landing-view :where([class~="bg-white/[0.018]"], [class~="bg-white/[0.028]"], [class~="bg-white/[0.03]"], [class~="bg-white/[0.04]"], [class~="bg-white/[0.045]"], [class~="bg-white/5"]):not(.public-dark-surface):not(.public-dark-surface *),
 html[data-app-theme="light"] .directory-view :where([class~="bg-white/[.035]"], [class~="bg-white/[.04]"], [class~="bg-white/[.025]"]) {
   background: var(--public-surface-muted) !important;
   border-color: var(--public-border) !important;
 }
 
 html[data-app-theme="light"] .directory-view :where(input, select) {
-  background: #ffffff !important;
+  background: var(--public-surface) !important;
   color: var(--public-text) !important;
   border-color: var(--public-border) !important;
 }
 
 html[data-app-theme="light"] .directory-view {
-  background:
-    radial-gradient(ellipse at 86% 0%, rgba(215, 239, 231, 0.52), transparent 30rem),
-    linear-gradient(180deg, #fbfcfd 0%, #f5f8fa 100%) !important;
+  background: var(--public-page-bg) !important;
 }
 
 html[data-app-theme="light"] .directory-search-card {
-  background: #f4f7f9 !important;
-  border-color: #ccd7df !important;
-  box-shadow: 0 12px 34px rgba(30, 55, 70, 0.06) !important;
+  background: var(--public-surface) !important;
+  border-color: var(--public-border) !important;
+  box-shadow: var(--app-shadow-sm) !important;
 }
 
 html[data-app-theme="light"] .directory-filter-chip {
-  background: #ffffff !important;
-  border-color: #cbd5df !important;
-  color: #334155 !important;
+  background: var(--public-surface-muted) !important;
+  border-color: var(--public-border) !important;
+  color: var(--public-text) !important;
 }
 
 html[data-app-theme="light"] .directory-filter-chip:hover {
-  background: #f8fafc !important;
-  border-color: #94a3b8 !important;
+  background: var(--public-surface) !important;
+  border-color: color-mix(in srgb, var(--public-accent) 45%, var(--public-border)) !important;
 }
 
 html[data-app-theme="light"] .directory-filter-chip--active {
-  background: #fbbf24 !important;
-  border-color: #f59e0b !important;
-  color: #172033 !important;
+  background: var(--public-accent) !important;
+  border-color: var(--public-accent) !important;
+  color: var(--public-accent-contrast) !important;
 }
 
 html[data-app-theme="light"] .directory-filter-chip--location {
-  background: #ecf8f6 !important;
-  border-color: #9ccfc6 !important;
-  color: #11665b !important;
+  background: var(--public-surface-muted) !important;
+  border-color: color-mix(in srgb, var(--public-support) 28%, var(--public-border)) !important;
+  color: var(--public-text) !important;
 }
 
 html[data-app-theme="light"] .directory-filter-chip--selected {
-  background: #0f766e !important;
-  border-color: #0f766e !important;
-  color: #ffffff !important;
+  background: var(--public-support) !important;
+  border-color: var(--public-support) !important;
+  color: var(--public-support-ink) !important;
 }
 
 html[data-app-theme="light"] .directory-location-action {
-  background: #eaf7f4 !important;
-  border-color: #9ccfc6 !important;
-  color: #0f6258 !important;
+  background: var(--public-surface-muted) !important;
+  border-color: var(--public-border) !important;
+  color: var(--public-text) !important;
 }
 
 html[data-app-theme="light"] .directory-search-submit {
-  background: #fbbf24 !important;
-  border: 1px solid #f59e0b !important;
-  color: #172033 !important;
-  box-shadow: 0 5px 14px rgba(217, 119, 6, 0.14);
+  background: var(--public-accent) !important;
+  border: 1px solid var(--public-accent) !important;
+  color: var(--public-accent-contrast) !important;
+  box-shadow: none;
 }
 
 html[data-app-theme="light"] .directory-card {
-  border-color: #d6dee5 !important;
-  box-shadow: 0 10px 28px rgba(30, 55, 70, 0.07) !important;
+  border-color: var(--public-border) !important;
+  box-shadow: var(--app-shadow-sm) !important;
 }
 
 html[data-app-theme="light"] .directory-card:hover {
-  border-color: #d39b24 !important;
-  box-shadow: 0 16px 36px rgba(30, 55, 70, 0.11) !important;
+  border-color: color-mix(in srgb, var(--public-accent) 55%, var(--public-border)) !important;
+  box-shadow: var(--app-shadow-md) !important;
 }
 
 html[data-app-theme="light"] .directory-card-badge {
-  background: #e7f7f0 !important;
-  border-color: #9dd8bf !important;
-  color: #08734f !important;
+  background: var(--public-surface-muted) !important;
+  border-color: var(--public-border) !important;
+  color: var(--public-text) !important;
 }
 
 html[data-app-theme="light"] .directory-card-logo {
-  background: #ffffff !important;
-  border-color: #ffffff !important;
-  color: #9a4d08 !important;
+  background: var(--public-surface) !important;
+  border-color: var(--public-border) !important;
+  color: var(--public-support) !important;
 }
 
 html[data-app-theme="light"] .directory-card-cta {
-  background: #fffaf0 !important;
-  border-color: #d89a20 !important;
-  color: #955009 !important;
+  background: var(--public-accent) !important;
+  border-color: var(--public-accent) !important;
+  color: var(--public-accent-contrast) !important;
 }
 
 html[data-app-theme="light"] .directory-card-cta:hover,
 html[data-app-theme="light"] .directory-card:hover .directory-card-cta {
-  background: #fbbf24 !important;
-  border-color: #e49a0d !important;
-  color: #172033 !important;
+  filter: brightness(1.06);
 }
 
 html[data-app-theme="light"] .directory-card-hero {
-  background: radial-gradient(circle at 20% 10%, rgba(45, 166, 135, 0.16), transparent 46%), linear-gradient(120deg, #edf8f4, #f8fafc) !important;
+  background: var(--public-surface-muted) !important;
   border-color: var(--public-border) !important;
 }
 
-html[data-app-theme="light"] .public-platform-view :where([class*="border-white/"]) {
+html[data-app-theme="light"] .public-platform-view :where([class*="border-white/"]):not(.public-dark-surface):not(.public-dark-surface *):not(.landing-header):not(.landing-header *):not(.directory-header):not(.directory-header *) {
   border-color: var(--public-border) !important;
-}
-
-/* O mockup continua uma superfície escura nos dois modos; não herda texto escuro do site claro. */
-html[data-app-theme="light"] .landing-demo-surface {
-  color: #f8fafc !important;
-}
-
-html[data-app-theme="light"] .landing-demo-surface :where(.text-white, .text-slate-100) {
-  color: #f8fafc !important;
-}
-
-html[data-app-theme="light"] .landing-demo-surface :where(.text-slate-200, .text-slate-300) {
-  color: #cbd5e1 !important;
-}
-
-html[data-app-theme="light"] .landing-demo-surface :where(.text-slate-400, .text-slate-500) {
-  color: #94a3b8 !important;
 }
 
 .landing-wordmark-frame {
-  /* O arquivo oficial tem letras brancas; esta base preserva o contraste no cabeçalho claro. */
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgb(255 255 255 / 0.14);
 }
 
 html[data-app-theme="light"] .booking-public-shell {
   background: var(--app-bg-color) !important;
-  color: #172033 !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .app-shell,
 html[data-app-theme="light"] .app-main {
   background: var(--app-bg-color) !important;
-  color: #172033 !important;
-}
-
-html[data-app-theme="light"] .app-main {
-  background:
-    radial-gradient(ellipse at 96% 0%, color-mix(in srgb, var(--brand-color) 13%, #ffffff), transparent 34rem),
-    radial-gradient(ellipse at 5% 8%, color-mix(in srgb, var(--brand-accent) 6%, #ffffff), transparent 28rem),
-    linear-gradient(180deg, #fcfdfd, var(--app-bg-color) 70%) !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .app-main::before {
@@ -1534,15 +1556,15 @@ html[data-app-theme="light"] .app-main::before {
 }
 
 html[data-app-theme="light"] .app-header {
-  background: rgba(255, 255, 255, 0.92) !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: 0 2px 12px rgba(15, 23, 42, 0.035) !important;
+  background: color-mix(in srgb, var(--app-surface-color) 94%, transparent) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .app-sidebar {
-  background: #f8fafc !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: 4px 0 20px rgba(15, 23, 42, 0.025);
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none;
 }
 
 html[data-app-theme="light"] .app-bottom-nav {
@@ -1553,52 +1575,59 @@ html[data-app-theme="light"] .app-bottom-nav {
 }
 
 html[data-app-theme="light"] .app-bottom-nav-bar {
-  background: rgba(255, 255, 255, 0.92);
+  background: color-mix(in srgb, var(--app-surface-color) 94%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(15, 23, 42, 0.08);
-  box-shadow: 0 12px 28px -6px rgba(15, 23, 42, 0.12), 0 4px 12px rgba(15, 23, 42, 0.05);
+  border: 1px solid var(--app-border-color);
+  box-shadow: 0 10px 24px -8px rgba(15, 23, 42, 0.12);
   border-radius: 9999px;
 }
 
 html[data-app-theme="light"] .app-bottom-nav-sliding-pill {
-  background: color-mix(in srgb, var(--brand-color, #059669) 14%, #ffffff);
-  border: 1px solid color-mix(in srgb, var(--brand-color, #059669) 30%, transparent);
+  background: color-mix(in srgb, var(--brand-color) 16%, var(--app-surface-color));
+  border: 1px solid color-mix(in srgb, var(--brand-color) 36%, transparent);
   border-radius: 9999px;
-  box-shadow: 0 4px 16px color-mix(in srgb, var(--brand-color, #059669) 14%, transparent);
+  box-shadow: none;
 }
 
 html[data-app-theme="light"] .app-bottom-nav-item {
-  color: #64748b !important;
+  color: var(--app-text-muted) !important;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .app-bottom-nav-item:hover {
-  color: #0f172a !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .app-bottom-nav-item.is-active,
 html[data-app-theme="light"] .app-bottom-nav-item.is-active :where(svg, span) {
-  --iconly-cutout: color-mix(in srgb, var(--brand-color, #059669) 14%, #ffffff);
+  --iconly-cutout: color-mix(in srgb, var(--brand-color) 16%, var(--app-surface-color));
   --app-surface-color: var(--iconly-cutout);
-  color: var(--brand-color, #047857) !important;
+  color: var(--brand-accent-text) !important;
   background: transparent !important;
   box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .app-sidebar-item:hover {
-  background: #eef2f6 !important;
-  border-color: #dbe2ea !important;
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] .app-sidebar-item[aria-current="page"] {
-  background-color: color-mix(in srgb, var(--brand-color) 15%, white) !important;
+  background-color: color-mix(in srgb, var(--brand-color) 15%, var(--app-surface-color)) !important;
 }
 
-html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) :where(.text-white, .text-slate-100) {
-  color: #172033 !important;
+html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) :where(.text-white, .text-slate-100, .text-slate-50):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *):not(.notification-count-badge):not(.landing-demo-surface):not(.landing-demo-surface *):not([class*="bg-rose-500"]):not([class*="bg-rose-600"]):not([class*="bg-red-500"]):not([class*="bg-red-600"]):not([class*="bg-blue-600"]):not([class*="bg-indigo-600"]):not([class*="bg-violet-600"]):not([class*="bg-cyan-600"]) {
+  color: var(--app-text-primary) !important;
+}
+
+.support-surface-block:not(.booking-mobile-header):not(.booking-footer),
+.support-surface-block:not(.booking-mobile-header):not(.booking-footer) :where(h1, h2, h3, p, span, svg, button),
+html[data-app-theme="light"] .support-surface-block:not(.booking-mobile-header):not(.booking-footer),
+html[data-app-theme="light"] .support-surface-block:not(.booking-mobile-header):not(.booking-footer) :where(h1, h2, h3, span, svg, button) {
+  color: var(--app-support-ink) !important;
 }
 
 html[data-app-theme="light"] .booking-showcase-media :where(.text-white) {
@@ -1610,65 +1639,66 @@ html[data-app-theme="light"] .booking-showcase-media :where(.text-white) {
   padding: 0;
 }
 
-html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) .text-slate-200 {
-  color: #334155 !important;
+html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) .text-slate-200:not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  color: var(--app-text-primary) !important;
 }
 
-html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) .text-slate-300 {
-  color: #475569 !important;
+html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) .text-slate-300:not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  color: color-mix(in srgb, var(--app-text-primary) 78%, var(--app-surface-color)) !important;
 }
 
-html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) :where(.text-slate-400, .text-slate-500) {
-  color: #64748b !important;
+html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) :where(.text-slate-400, .text-slate-500):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  color: var(--app-text-muted) !important;
 }
 
-html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) :where([class~="text-cyan-200"], [class~="text-cyan-300"], [class~="text-cyan-400"]) {
-  color: color-mix(in srgb, var(--brand-accent) 70%, #0f172a) !important;
+html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) :where([class~="text-cyan-50"], [class~="text-cyan-100"], [class~="text-cyan-200"], [class~="text-cyan-300"], [class~="text-cyan-300/80"], [class~="text-cyan-400"]):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  color: var(--brand-accent-text) !important;
 }
 
-html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) :where([class~="text-emerald-300"], [class~="text-emerald-400"]) {
-  color: color-mix(in srgb, var(--brand-color) 55%, #172033) !important;
+html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) :where([class~="text-emerald-50"], [class~="text-emerald-100"], [class~="text-emerald-200"], [class~="text-emerald-300"], [class~="text-emerald-400"]):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  color: var(--brand-accent-text) !important;
 }
 
-html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) :where([class~="text-amber-200"], [class~="text-amber-300"], [class~="text-amber-400"]) {
-  color: #a34c0b !important;
+html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) :where([class~="text-amber-50"], [class~="text-amber-100"], [class~="text-amber-200"], [class~="text-amber-200/80"], [class~="text-amber-300"], [class~="text-amber-300/80"], [class~="text-amber-400"], [class~="text-amber-400/60"], [class~="text-amber-400/90"], [class~="text-yellow-50"], [class~="text-yellow-100"], [class~="text-yellow-200"], [class~="text-yellow-300"], [class~="text-yellow-400"]):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  color: #92400e !important;
 }
 
-html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) :where([class~="text-rose-300"], [class~="text-rose-400"]) {
+html[data-app-theme="light"] :where(.app-view, .app-header, .app-sidebar, .auth-view, .booking-view, .notification-center-panel) :where([class~="text-rose-50"], [class~="text-rose-100"], [class~="text-rose-200"], [class~="text-rose-300"], [class~="text-rose-400"]):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *):not([class*="bg-rose-500"]):not([class*="bg-rose-600"]) {
   color: #be123c !important;
 }
 
 html[data-app-theme="light"] :where(.app-view, .auth-view, .booking-view) :where([class~="bg-[#121B2E]"], [class~="bg-[#121B2E]/90"]),
 html[data-app-theme="light"] .app-mobile-modal > :where(div, section, form) {
   background: var(--app-surface-color) !important;
-  border-color: #dfe5ec !important;
+  border-color: var(--app-border-color) !important;
   box-shadow: var(--app-shadow-sm) !important;
 }
 
 html[data-app-theme="light"] .today-command-center {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--brand-color) 12%, #ffffff), #ffffff 52%, #f8fafc) !important;
-  border-color: color-mix(in srgb, var(--brand-color) 34%, #d8e0e8) !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
   box-shadow: var(--app-shadow-sm) !important;
 }
 
 html[data-app-theme="light"] .today-command-center-card {
-  background: rgba(255, 255, 255, 0.88) !important;
-  border-color: #d8e0e8 !important;
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] .today-command-center-action {
-  background: #f8fafc !important;
-  border-color: #cfd8e3 !important;
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] .today-command-center-action:hover {
-  background: #f1f5f9 !important;
-  border-color: color-mix(in srgb, var(--brand-color) 38%, #cfd8e3) !important;
+  background: var(--app-surface-elevated) !important;
+  border-color: var(--app-border-strong) !important;
 }
 
 html[data-app-theme="light"] .today-command-center-action--primary {
-  background: color-mix(in srgb, var(--brand-color) 11%, #ffffff) !important;
-  border-color: color-mix(in srgb, var(--brand-color) 36%, #cfd8e3) !important;
+  background: var(--brand-color) !important;
+  border-color: var(--brand-color) !important;
+  color: var(--brand-contrast-color) !important;
 }
 
 html[data-app-theme="light"] :where(.app-view, .auth-view, .booking-view) :where([class~="bg-[#0B1120]"], [class~="bg-[#0B1120]/90"], [class~="bg-[#0B1120]/60"], [class~="bg-[#0A1324]/70"], [class~="bg-[#0B1526]"], [class~="bg-[#0B1526]/90"], [class~="bg-[#091D1E]"]),
@@ -1677,57 +1707,46 @@ html[data-app-theme="light"] :where(.app-view, .auth-view, .booking-view) :where
 html[data-app-theme="light"] .app-header :where([class~="bg-slate-950/70"], [class~="bg-slate-950/80"], [class~="bg-slate-900/85"]),
 html[data-app-theme="light"] .app-sidebar :where([class~="bg-slate-900"], [class~="bg-slate-900/70"]),
 html[data-app-theme="light"] .app-bottom-nav :where([class~="bg-slate-900"], [class~="bg-slate-900/70"]) {
-  background: #ffffff !important;
-  border-color: #dfe5ec !important;
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
   box-shadow: none !important;
 }
 
 html[data-app-theme="light"] :where(.app-view, .auth-view, .booking-view) :where([class~="bg-[#070B14]"]) {
-  background-color: #f8fafc !important;
-  border-color: rgb(0 0 0 / 0.12) !important;
+  background-color: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] :where(.app-view, .auth-view, .booking-view, .app-header, .app-sidebar, .app-bottom-nav) :where([class*="bg-slate-950"], [class*="bg-slate-900"], [class*="bg-slate-800"], [class~="bg-[#08101f]"], [class~="bg-[#07111f]"], [class~="bg-[#061120]"], [class~="bg-[#070B14]"]) {
-  background-color: #ffffff !important;
+  background-color: var(--app-surface-dark) !important;
   background-image: none !important;
 }
 
 html[data-app-theme="light"] :where(.app-view, .auth-view, .booking-view, .app-header, .app-sidebar) :where([class~="border-slate-800"], [class~="border-slate-800/80"], [class~="border-slate-800/70"], [class~="border-slate-800/60"], [class~="border-slate-700"], [class~="border-slate-700/70"]) {
-  border-color: rgb(0 0 0 / 0.12) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] :where(.app-view, .auth-view, .booking-view, .app-header, .app-sidebar, .app-bottom-nav) :where([class*="border-slate-8"], [class*="border-slate-7"]) {
-  border-color: rgb(0 0 0 / 0.12) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] :where(.app-view, .auth-view, .booking-view, .app-header) :where(input, select, textarea) {
-  color: #172033 !important;
-  background-color: #ffffff !important;
-  border-color: #cfd8e3 !important;
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.035);
-}
-
-/* Paletas Modernas no modo claro: cards com contraste limpo e sem resquícios escuros */
-html[data-app-theme="light"] [aria-label="Paletas de Design Modernas"] > button[aria-checked="false"] {
-  background: #f8fafc !important;
-  border-color: #e2e8f0 !important;
-}
-
-html[data-app-theme="light"] [aria-label="Paletas de Design Modernas"] > button[aria-checked="true"] {
-  background: #ffffff !important;
-  box-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.08) !important;
+  color: var(--app-text-primary) !important;
+  background-color: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none;
 }
 
 /* Fila de espera: superfície e hierarquia próprias no tema claro. */
 html[data-app-theme="light"] .waitlist-modal-dialog {
-  background: #ffffff !important;
-  border-color: #f5c15d !important;
-  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.18) !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.16) !important;
 }
 
 html[data-app-theme="light"] .waitlist-modal-dialog > :first-child {
-  background: linear-gradient(110deg, #fff7df, #ffffff 72%) !important;
-  border-color: #f3d292 !important;
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] .waitlist-modal-dialog :where([class*="bg-slate-950"], [class*="bg-slate-900"], [class*="bg-slate-800"], [class~="bg-[#0B1426]"]) {
@@ -1795,43 +1814,223 @@ html[data-app-theme="light"] :where(.auth-view, .booking-view)::before {
 }
 
 /* Cobertura de componentes fora de .app-view e conteúdos montados por portal. */
-html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal) :where(.text-white, .text-slate-100) {
-  color: #172033 !important;
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal) :where(.text-white, .text-slate-100, .text-slate-50):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *):not(.notification-count-badge):not(.landing-demo-surface):not(.landing-demo-surface *):not([class*="bg-rose-500"]):not([class*="bg-rose-600"]):not([class*="bg-red-500"]):not([class*="bg-red-600"]):not([class*="bg-blue-600"]):not([class*="bg-indigo-600"]):not([class*="bg-violet-600"]):not([class*="bg-cyan-600"]):not([class*="bg-rose-"] *) {
+  color: var(--app-text-primary) !important;
 }
 
-html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal) .text-slate-200 {
-  color: #334155 !important;
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .booking-view, .auth-view) :where(
+  [class~="bg-rose-500"],
+  [class~="bg-rose-600"],
+  [class~="bg-red-500"],
+  [class~="bg-red-600"],
+  [class~="bg-blue-600"],
+  [class~="bg-indigo-600"],
+  [class~="bg-violet-600"],
+  [class~="bg-cyan-600"]
+) {
+  color: #ffffff !important;
 }
 
-html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal) .text-slate-300 {
-  color: #475569 !important;
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal) .notification-count-badge {
+  color: #ffffff !important;
 }
 
-html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal) :where([class*="text-slate-4"], [class*="text-slate-5"], [class*="text-slate-6"]) {
-  color: #64748b !important;
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal) .text-slate-200:not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  color: var(--app-text-primary) !important;
 }
 
-html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) [class*="text-cyan-"] {
-  color: color-mix(in srgb, var(--brand-accent) 65%, #0f172a) !important;
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal) .text-slate-300:not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  color: color-mix(in srgb, var(--app-text-primary) 78%, var(--app-surface-color)) !important;
 }
 
-html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) [class*="text-teal-"] {
-  color: #0f766e !important;
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal) :where([class~="text-slate-400"], [class~="text-slate-500"], [class~="text-slate-600"]):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  color: var(--app-text-muted) !important;
 }
 
-html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) [class*="text-emerald-"] {
-  color: color-mix(in srgb, var(--brand-color) 52%, #172033) !important;
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :where([class~="text-cyan-50"], [class~="text-cyan-100"], [class~="text-cyan-200"], [class~="text-cyan-300"], [class~="text-cyan-300/80"], [class~="text-cyan-400"]):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  color: var(--app-text-muted) !important;
 }
 
-html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) [class*="text-amber-"] {
-  color: #9a4b0a !important;
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :where([class~="text-teal-50"], [class~="text-teal-100"], [class~="text-teal-200"], [class~="text-teal-300"], [class~="text-teal-400"]):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  color: var(--brand-accent-text) !important;
 }
 
-html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) [class*="text-rose-"] {
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :where([class~="text-emerald-50"], [class~="text-emerald-100"], [class~="text-emerald-200"], [class~="text-emerald-300"], [class~="text-emerald-400"]):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  color: var(--brand-accent-text) !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :where(
+  [class~="text-amber-50"],
+  [class~="text-amber-100"],
+  [class~="text-amber-200"],
+  [class~="text-amber-200/80"],
+  [class~="text-amber-300"],
+  [class~="text-amber-300/80"],
+  [class~="text-amber-400"],
+  [class~="text-amber-400/60"],
+  [class~="text-amber-400/90"],
+  [class~="text-yellow-50"],
+  [class~="text-yellow-100"],
+  [class~="text-yellow-200"],
+  [class~="text-yellow-300"],
+  [class~="text-yellow-400"]
+):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *):not(.landing-demo-surface):not(.landing-demo-surface *) {
+  color: #92400e !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .booking-view, .auth-view) :where(
+  [class~="bg-amber-300/5"],
+  [class~="bg-amber-300/10"],
+  [class~="bg-amber-400/[0.05]"],
+  [class~="bg-amber-400/5"],
+  [class~="bg-amber-400/10"],
+  [class~="bg-amber-400/15"],
+  [class~="bg-amber-400/20"],
+  [class~="bg-amber-500/10"],
+  [class~="bg-amber-500/15"],
+  [class~="bg-amber-500/20"],
+  [class~="bg-amber-950/15"],
+  [class~="bg-amber-950/25"],
+  [class~="bg-amber-950/30"]
+):not(.support-surface-block):not(.support-surface-block *):not(.landing-demo-surface):not(.landing-demo-surface *):not(.booking-calendar-day):not(.waitlist-invite-btn) {
+  background-color: #fffbeb !important;
+  border-color: rgb(217 119 6 / 0.3) !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :where(
+  [class~="text-violet-50"],
+  [class~="text-violet-100"],
+  [class~="text-violet-200"],
+  [class~="text-violet-300"],
+  [class~="text-violet-400"]
+):not(.support-surface-block):not(.support-surface-block *):not(.landing-demo-surface):not(.landing-demo-surface *) {
+  color: #6d28d9 !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .booking-view, .auth-view) :where(
+  [class~="bg-violet-400/[0.05]"],
+  [class~="bg-violet-400/10"],
+  [class~="bg-violet-500/5"],
+  [class~="bg-violet-500/10"],
+  [class~="bg-violet-500/15"],
+  [class~="bg-violet-500/20"]
+):not(.support-surface-block):not(.support-surface-block *):not(.landing-demo-surface):not(.landing-demo-surface *) {
+  background-color: #f5f3ff !important;
+  border-color: rgb(109 40 217 / 0.24) !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :where(
+  [class~="text-purple-50"],
+  [class~="text-purple-100"],
+  [class~="text-purple-200"],
+  [class~="text-purple-300"],
+  [class~="text-purple-400"]
+):not(.support-surface-block):not(.support-surface-block *):not(.landing-demo-surface):not(.landing-demo-surface *) {
+  color: #7e22ce !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .booking-view, .auth-view) :where(
+  [class~="bg-purple-500/10"],
+  [class~="bg-purple-500/15"],
+  [class~="bg-purple-500/20"]
+):not(.support-surface-block):not(.support-surface-block *):not(.landing-demo-surface):not(.landing-demo-surface *) {
+  background-color: #faf5ff !important;
+  border-color: rgb(126 34 206 / 0.24) !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :where(
+  [class~="text-pink-50"],
+  [class~="text-pink-100"],
+  [class~="text-pink-200"],
+  [class~="text-pink-300"],
+  [class~="text-pink-400"]
+):not(.support-surface-block):not(.support-surface-block *):not(.landing-demo-surface):not(.landing-demo-surface *) {
+  color: #be185d !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .booking-view, .auth-view) :where(
+  [class~="bg-pink-500/10"],
+  [class~="bg-pink-500/15"],
+  [class~="bg-pink-500/20"]
+):not(.support-surface-block):not(.support-surface-block *):not(.landing-demo-surface):not(.landing-demo-surface *) {
+  background-color: #fdf2f8 !important;
+  border-color: rgb(190 24 93 / 0.24) !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :where(
+  [class~="text-orange-50"],
+  [class~="text-orange-100"],
+  [class~="text-orange-200"],
+  [class~="text-orange-300"],
+  [class~="text-orange-400"]
+):not(.support-surface-block):not(.support-surface-block *):not(.landing-demo-surface):not(.landing-demo-surface *) {
+  color: #c2410c !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .booking-view, .auth-view) :where(
+  [class~="bg-orange-400/10"],
+  [class~="bg-orange-500/10"],
+  [class~="bg-orange-500/15"],
+  [class~="bg-orange-500/20"]
+):not(.support-surface-block):not(.support-surface-block *):not(.landing-demo-surface):not(.landing-demo-surface *) {
+  background-color: #fff7ed !important;
+  border-color: rgb(194 65 12 / 0.24) !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :where(
+  [class~="text-rose-50"],
+  [class~="text-rose-100"],
+  [class~="text-rose-200"],
+  [class~="text-rose-300"],
+  [class~="text-rose-400"],
+  [class~="text-rose-500"],
+  [class~="hover:text-rose-400"]:hover,
+  [class~="hover:text-rose-500"]:hover
+):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *):not([class*="bg-rose-500"]):not([class*="bg-rose-600"]) {
   color: #be123c !important;
 }
 
-/* Limpeza de fundos e bordas escuras no modo claro para evitar caixas pretas indesejadas */
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .booking-view, .auth-view) :where(
+  [class~="bg-rose-500/10"],
+  [class~="bg-rose-500/15"],
+  [class~="bg-rose-500/20"],
+  [class~="bg-rose-950/25"],
+  [class~="bg-rose-950/30"],
+  [class~="bg-rose-950/40"]
+):not(.support-surface-block):not(.support-surface-block *):not(.landing-demo-surface):not(.landing-demo-surface *):not(.booking-calendar-day) {
+  background-color: #fff1f2 !important;
+  border-color: rgb(190 18 60 / 0.25) !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :where(
+  [class~="text-indigo-50"],
+  [class~="text-indigo-100"],
+  [class~="text-indigo-200"],
+  [class~="text-indigo-300"],
+  [class~="text-indigo-400"]
+):not(.support-surface-block):not(.support-surface-block *):not(.landing-demo-surface):not(.landing-demo-surface *) {
+  color: #4338ca !important;
+}
+
+/* Limpeza de fundos e bordas escuras no modo claro preservando degraus 60-30-10 */
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .booking-view, .auth-view) :where(
+  [class~="bg-[#070B14]"],
+  [class~="bg-[#070b14]"]
+):not(.landing-demo-surface):not(.landing-demo-surface *) {
+  background-color: var(--app-bg-color) !important;
+  background-image: none !important;
+}
+
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .booking-view, .auth-view) :where(
+  [class~="bg-[#121B2E]"],
+  [class~="bg-[#121b2e]"],
+  [class~="bg-[#0d1728]"],
+  [class~="bg-[#0d1729]"]
+):not(.landing-demo-surface):not(.landing-demo-surface *) {
+  background-color: var(--app-surface-color) !important;
+  background-image: none !important;
+}
+
 html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .booking-view, .auth-view) :where(
   [class*="bg-slate-950"],
   [class*="bg-slate-900"],
@@ -1839,7 +2038,6 @@ html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .b
   [class~="bg-[#050912]"],
   [class~="bg-[#061120]"],
   [class~="bg-[#07090d]"],
-  [class~="bg-[#070B14]"],
   [class~="bg-[#070d18]"],
   [class~="bg-[#07111F]"],
   [class~="bg-[#07111f]"],
@@ -1851,7 +2049,6 @@ html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .b
   [class~="bg-[#0B1426]"],
   [class~="bg-[#0B1526]"],
   [class~="bg-[#0b1526]"],
-  [class~="bg-[#070b14]"],
   [class~="bg-[#091D1E]"],
   [class~="bg-[#091d1e]"],
   [class~="bg-[#0a211e]"],
@@ -1862,18 +2059,14 @@ html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .b
   [class~="bg-[#0b1628]"],
   [class~="bg-[#0b1b2d]"],
   [class~="bg-[#0d1118]"],
-  [class~="bg-[#0d1728]"],
-  [class~="bg-[#0d1729]"],
   [class~="bg-[#101923]"],
-  [class~="bg-[#10192b]"],
-  [class~="bg-[#121B2E]"],
-  [class~="bg-[#121b2e]"]
+  [class~="bg-[#10192b]"]
 ):not(.landing-demo-surface):not(.landing-demo-surface *) {
-  background-color: #ffffff !important;
+  background-color: var(--app-surface-dark) !important;
   background-image: none !important;
 }
 
-/* Bordas suaves no modo claro */
+/* Bordas suaves com transparência no modo claro */
 html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .booking-view, .auth-view) :where(
   [class*="border-slate-8"],
   [class*="border-slate-7"],
@@ -1881,109 +2074,108 @@ html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .app-view, .b
   [class*="border-[#121B2E]"],
   [class*="border-[#0d1118]"]
 ):not(.landing-demo-surface):not(.landing-demo-surface *) {
-  border-color: #d8e0e8 !important;
+  border-color: var(--app-border-color) !important;
 }
 
-/* CARTÃO FIDELIDADE NO TEMA CLARO: visual de cartão dourado premium sobre fundo claro */
+/* CARTÃO FIDELIDADE NO TEMA CLARO: superfície limpa sem degradê amarelo */
 html[data-app-theme="light"] .loyalty-card-widget {
-  background: linear-gradient(135deg, #fffdfa 0%, #ffffff 45%, #fef8ee 100%) !important;
-  border-color: #fde68a !important;
-  box-shadow: 0 4px 20px rgba(245, 158, 11, 0.08) !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .loyalty-card-widget h4 {
-  color: #1e293b !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .loyalty-card-widget p,
 html[data-app-theme="light"] .loyalty-card-widget span {
-  color: #475569 !important;
+  color: var(--app-text-muted) !important;
 }
 
 html[data-app-theme="light"] .loyalty-card-widget strong.text-amber-200,
 html[data-app-theme="light"] .loyalty-card-widget strong.text-amber-300 {
-  color: #b45309 !important;
+  color: var(--brand-accent-text) !important;
 }
 
 html[data-app-theme="light"] .loyalty-card-widget strong.text-slate-200,
 html[data-app-theme="light"] .loyalty-card-widget strong.text-white {
-  color: #0f172a !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .loyalty-card-widget .loyalty-icon-box {
-  background-color: #fef3c7 !important;
-  border-color: #fde68a !important;
-  color: #d97706 !important;
+  background-color: var(--brand-accent-soft) !important;
+  border-color: color-mix(in srgb, var(--brand-color) 35%, transparent) !important;
+  color: var(--brand-accent-text) !important;
 }
 
 html[data-app-theme="light"] .loyalty-card-widget .loyalty-stamp-empty {
-  background-color: #ffffff !important;
-  border-color: #cbd5e1 !important;
-  color: #94a3b8 !important;
+  background-color: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-muted) !important;
 }
 
 html[data-app-theme="light"] .loyalty-card-widget .loyalty-stamp-target {
-  background-color: #fffbeb !important;
-  border-color: #f59e0b !important;
-  color: #d97706 !important;
+  background-color: var(--brand-accent-soft) !important;
+  border-color: var(--brand-color) !important;
+  color: var(--brand-accent-text) !important;
 }
 
 html[data-app-theme="light"] .loyalty-card-widget .loyalty-stamp-filled {
-  background-color: #fef3c7 !important;
-  border-color: #f59e0b !important;
-  color: #b45309 !important;
+  background-color: var(--brand-accent-soft) !important;
+  border-color: var(--brand-color) !important;
+  color: var(--brand-accent-text) !important;
 }
 
 html[data-app-theme="light"] .loyalty-card-widget .loyalty-progress-track {
-  background-color: #e2e8f0 !important;
-  border-color: #cbd5e1 !important;
+  background-color: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
 }
 
-/* FICHA TÉCNICA DO CORTE NO TEMA CLARO: destaque âmbar elegante com alto contraste */
+/* FICHA TÉCNICA DO CORTE NO TEMA CLARO: limpa e sem degradê */
 html[data-app-theme="light"] .client-profile-haircut-card {
-  background: linear-gradient(135deg, #fffbeb 0%, #ffffff 52%, #fff7ed 100%) !important;
-  border-color: #fcd34d !important;
-  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.08) !important;
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .client-profile-haircut-card label,
 html[data-app-theme="light"] .client-profile-haircut-card h4 {
+  color: var(--app-text-primary) !important;
+}
+
+html[data-app-theme="light"] .client-profile-haircut-card :is(span.text-amber-300, span[class~="text-amber-300/80"], span.text-amber-400) {
   color: #92400e !important;
 }
 
-html[data-app-theme="light"] .client-profile-haircut-card span.text-amber-300,
-html[data-app-theme="light"] .client-profile-haircut-card span.text-amber-400 {
-  color: #b45309 !important;
-}
-
 html[data-app-theme="light"] .client-profile-haircut-card p {
-  color: #78350f !important;
+  color: var(--app-text-muted) !important;
 }
 
 html[data-app-theme="light"] .client-profile-haircut-card textarea {
-  background-color: #ffffff !important;
-  border-color: #fde68a !important;
-  color: #1e293b !important;
+  background-color: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .client-profile-haircut-card textarea::placeholder {
-  color: #94a3b8 !important;
+  color: var(--app-text-muted) !important;
 }
 
 /* MODAL DE FICHA TÉCNICA & HISTÓRICO CRM NO TEMA CLARO */
 html[data-app-theme="light"] .client-profile-modal-shell {
-  background: #ffffff !important;
-  border-color: #dfe5ec !important;
-  box-shadow: 0 25px 70px rgba(15, 23, 42, 0.18) !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: var(--app-shadow-lg) !important;
 }
 
 html[data-app-theme="light"] .client-profile-stat-card {
-  background-color: #f8fafc !important;
-  border-color: #e2e8f0 !important;
+  background-color: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] .client-profile-stat-card span.text-slate-400 {
-  color: #64748b !important;
+  color: var(--app-text-muted) !important;
 }
 
 html[data-app-theme="light"] .client-profile-stat-card strong.text-white {
@@ -2012,23 +2204,23 @@ html[data-app-theme="light"] .client-profile-history-item p.text-slate-400 {
   color: #64748b !important;
 }
 
-/* Cards privados acompanham o tema da barbearia; o Superadmin mantém seu visual. */
+/* Cards privados acompanham o tema da barbearia sem degradês estranhos; o Superadmin mantém seu visual. */
 html[data-app-theme="light"] .app-shell .onboarding-checklist {
-  background: linear-gradient(135deg, #ecfeff, var(--app-surface-dark) 55%, var(--app-surface-elevated)) !important;
-  border-color: #a7d8e3 !important;
-  box-shadow: var(--app-shadow-sm);
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none;
 }
 
 html[data-app-theme="light"] .app-shell .platform-notice-card {
-  background: #f8fafc !important;
-  color: #172033 !important;
-  border-color: #cbd5e1 !important;
-  box-shadow: var(--app-shadow-sm);
+  background: var(--app-surface-color) !important;
+  color: var(--app-text-primary) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none;
 }
 
 html[data-app-theme="light"] .booking-assistant {
-  background: #f8fafc !important;
-  border-color: #a7d8d2 !important;
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] .notification-center-backdrop {
@@ -2036,109 +2228,109 @@ html[data-app-theme="light"] .notification-center-backdrop {
 }
 
 html[data-app-theme="light"] .notification-center-panel {
-  background: #ffffff !important;
-  border-color: #d8e0e8 !important;
-  color: #0f172a !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-primary) !important;
   box-shadow: 0 24px 70px rgba(15, 23, 42, 0.16) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel > :first-child {
-  background: #ffffff !important;
-  border-bottom-color: #e2e8f0 !important;
+  background: var(--app-surface-color) !important;
+  border-bottom-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel > :last-child {
-  background: #f8fafc !important;
-  border-top-color: #e2e8f0 !important;
+  background: var(--app-surface-dark) !important;
+  border-top-color: var(--app-border-color) !important;
 }
 
 /* Títulos, textos e contrastes no tema claro */
 html[data-app-theme="light"] .notification-center-panel :where(.text-white) {
-  color: #0f172a !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel h3,
 html[data-app-theme="light"] .notification-center-panel h4 {
-  color: #0f172a !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel p.text-slate-400,
 html[data-app-theme="light"] .notification-center-panel .notification-card-message {
-  color: #475569 !important;
+  color: var(--app-text-muted) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel p.text-slate-500 {
-  color: #64748b !important;
+  color: var(--app-text-muted) !important;
 }
 
 /* Barra de filtros */
 html[data-app-theme="light"] .notification-center-panel .notification-filter-bar {
-  background-color: #f1f5f9 !important;
-  border-color: #e2e8f0 !important;
+  background-color: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel .notification-filter-btn-active {
-  background-color: #ffffff !important;
-  border-color: #cbd5e1 !important;
-  color: #0e7490 !important;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08) !important;
+  background-color: var(--brand-accent-soft) !important;
+  border-color: var(--brand-color) !important;
+  color: var(--app-text-primary) !important;
+  box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel .notification-filter-btn-inactive {
-  color: #64748b !important;
+  color: var(--app-text-muted) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel .notification-filter-btn-inactive:hover {
-  color: #0f172a !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel .notification-filter-pill-active {
-  background-color: #e0f2fe !important;
-  color: #0369a1 !important;
+  background-color: var(--brand-color) !important;
+  color: var(--brand-contrast-color) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel .notification-filter-pill-inactive {
-  background-color: #e2e8f0 !important;
-  color: #475569 !important;
+  background-color: var(--app-surface-elevated) !important;
+  color: var(--app-text-muted) !important;
 }
 
-/* Cards */
+/* Cards de notificação sem degradê ciano/verde */
 html[data-app-theme="light"] .notification-center-panel .notification-card-unread {
-  background: linear-gradient(135deg, #f0fdfa 0%, #ffffff 100%) !important;
-  border-color: #99f6e4 !important;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04) !important;
+  background: var(--brand-accent-soft) !important;
+  border-color: color-mix(in srgb, var(--brand-color) 45%, var(--app-border-color)) !important;
+  box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel .notification-card-unread:hover {
-  background: linear-gradient(135deg, #e6fffa 0%, #f8fafc 100%) !important;
-  border-color: #5eead4 !important;
-  box-shadow: 0 4px 14px rgba(20, 184, 166, 0.15) !important;
+  background: color-mix(in srgb, var(--brand-color) 18%, var(--app-surface-color)) !important;
+  border-color: var(--brand-color) !important;
+  box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel .notification-card-read {
-  background: #f8fafc !important;
-  border-color: #e2e8f0 !important;
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel .notification-card-read:hover {
-  background: #f1f5f9 !important;
-  border-color: #cbd5e1 !important;
+  background: var(--app-support-soft) !important;
+  border-color: var(--app-border-strong) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel .notification-card-divider {
-  border-top-color: #e2e8f0 !important;
+  border-top-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel .notification-client-chip {
-  background-color: #f1f5f9 !important;
-  border-color: #e2e8f0 !important;
-  color: #334155 !important;
+  background-color: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .notification-center-panel .notification-new-badge {
-  background-color: #cffafe !important;
-  border-color: #a5f3fc !important;
-  color: #0e7490 !important;
+  background-color: var(--brand-accent-soft) !important;
+  border-color: var(--brand-color) !important;
+  color: var(--brand-accent-text) !important;
 }
 
 /* Cores das caixas de ícone e badges temáticas no tema claro */
@@ -2242,11 +2434,11 @@ html[data-app-theme="light"] .notification-center-panel [class*="text-orange-400
 }
 
 html[data-app-theme="light"] .app-notification-toast {
-  background-color: #ffffff !important;
-  background-image: linear-gradient(135deg, #ffffff 0%, #ecfdf5 100%) !important;
-  border-color: color-mix(in srgb, var(--brand-color) 58%, #cbd5e1) !important;
-  color: #172033 !important;
-  box-shadow: 0 20px 55px rgba(15, 23, 42, 0.16) !important;
+  background-color: var(--app-surface-elevated) !important;
+  background-image: none !important;
+  border-color: var(--brand-color) !important;
+  color: var(--app-text-primary) !important;
+  box-shadow: var(--app-shadow-md) !important;
 }
 
 html[data-app-theme="light"] .whatsapp-actions-sheet {
@@ -2427,13 +2619,253 @@ html[data-app-theme="light"] .app-loading-screen [class*="text-cyan-"] {
   color: #08708a !important;
 }
 
-html[data-app-theme="light"] .booking-view .booking-cover-title {
-  color: #172033 !important;
-  text-shadow: none;
-}
-
 html[data-app-theme="light"] .booking-view .booking-cover-badge {
   color: #ffffff !important;
+}
+
+/* Página pública: remove superfícies escuras residuais no tema claro (exceto blocos 30% de suporte). */
+html[data-app-theme="light"] .booking-view :where([class*="bg-[#121B2E]"], [class*="bg-[#0B1120]"], [class*="bg-[#0A1324]"], [class*="bg-slate-950"]):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *):not(.booking-locked-overlay):not(.booking-locked-overlay *) {
+  background-color: #ffffff !important;
+  border-color: rgb(0 0 0 / 0.12) !important;
+}
+
+html[data-app-theme="light"] .booking-view :where([class~="text-white"], [class~="text-slate-100"], [class~="text-slate-50"], [class~="text-slate-200"]):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *):not(.booking-locked-overlay):not(.booking-locked-overlay *):not([class*="bg-rose-500"]):not([class*="bg-rose-600"]):not([class*="bg-cyan-600"]) {
+  color: var(--app-text-primary) !important;
+}
+
+html[data-app-theme="light"] .booking-view :where([class~="text-slate-300"], [class~="text-slate-400"]):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *):not(.booking-locked-overlay):not(.booking-locked-overlay *) {
+  color: var(--app-text-muted) !important;
+}
+
+html[data-app-theme="light"] .booking-view :where([class*="border-slate-800"], [class*="border-slate-700"]):not(.support-surface-block):not(.support-surface-block *):not(.booking-mobile-header):not(.booking-mobile-header *):not(.booking-footer):not(.booking-footer *) {
+  border-color: rgb(0 0 0 / 0.12) !important;
+}
+
+html[data-app-theme="light"] .booking-view [class*="bg-[#121B2E]"] .booking-progress-fill {
+  background: var(--brand-color) !important;
+}
+/* Cabeçalho estrutural (30% suporte) sobre base calma (60%), incluindo safe area. */
+.booking-public-shell { padding: 0 !important; background: var(--app-bg-color) !important; color: var(--app-text-primary); }
+.booking-public-content { width: min(100%, 1180px); }
+.booking-public-content .booking-card-shell { border-radius: 28px; }
+@media (min-width: 1024px) {
+  .booking-public-content .booking-public-nav { max-width: 720px; margin-inline: auto; }
+  .booking-public-content [data-booking-panel] { border-radius: 18px; }
+}
+@media (max-width: 640px) {
+  .booking-public-content { max-width: 100%; }
+  .booking-public-content .booking-card-shell { border-radius: 20px; }
+  .booking-public-content .booking-public-nav { margin-inline: 12px; }
+}
+.booking-view.booking-standalone { padding-top: 0 !important; }
+.booking-view.booking-standalone .booking-public-content { padding-top: 0; }
+.booking-view .booking-mobile-header {
+  position: relative;
+  isolation: isolate;
+  margin-top: 0;
+  padding-top: env(safe-area-inset-top, 0px);
+  background: var(--app-support-surface);
+  color: var(--app-support-ink);
+}
+.booking-view .booking-brand-bar,
+.booking-view .booking-showcase-header { background: var(--app-support-surface) !important; color: var(--app-support-ink); }
+.booking-view .booking-brand-bar { border-color: rgb(255 255 255 / 0.12); padding-top: max(0.75rem, env(safe-area-inset-top, 0px)); }
+.booking-view .booking-progress-stepper {
+  border: 1px solid rgb(255 255 255 / 0.12);
+  background: color-mix(in srgb, var(--app-surface-color) 96%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  padding: 0.55rem 0.75rem;
+}
+.booking-view .booking-step-welcome { padding: 0.5rem 0 0.25rem; }
+.booking-view .booking-step-count { color: var(--app-text-muted); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.14em; }
+.booking-view .booking-step-prompt { margin-top: 0.25rem; color: var(--app-text-primary); font-size: clamp(1.25rem, 5vw, 1.75rem); font-weight: 700; line-height: 1.2; }
+.booking-view .booking-section-title { color: var(--app-text-primary); font-family: 'Montserrat', 'Geist', ui-sans-serif, system-ui, sans-serif; font-size: 1.3rem; font-weight: 800; letter-spacing: 0.05em; }
+.booking-view .booking-section-number { display: inline-flex; width: 2.75rem; height: 2.75rem; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: 0.85rem; background: var(--app-support-surface); color: var(--app-support-ink); font-size: 1.125rem; font-weight: 700; }
+.booking-view .booking-footer-card > div:first-child { display: flex; align-items: center; gap: 0.55rem; }
+.booking-view .booking-footer-card > div:first-child svg { width: 1.2rem; height: 1.2rem; }
+.booking-view .booking-footer-card > div:first-child span { font-size: 0.82rem; }
+.booking-view .booking-public-nav {
+  position: static !important;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.booking-view .booking-public-nav button {
+  min-height: 3.25rem;
+  border-radius: 10px;
+  font-family: 'Montserrat', 'Geist', ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.booking-view .booking-public-nav button.booking-nav-unselected,
+.booking-view .booking-public-nav button.booking-nav-unselected :where(span, svg),
+html[data-app-theme] .booking-view .booking-public-nav button:not(.booking-nav-selected),
+html[data-app-theme] .booking-view .booking-public-nav button:not(.booking-nav-selected) :where(span, svg) {
+  color: var(--app-support-muted) !important;
+  -webkit-text-fill-color: var(--app-support-muted) !important;
+  opacity: 1 !important;
+}
+.booking-view .booking-public-nav button.booking-nav-unselected:hover,
+.booking-view .booking-public-nav button.booking-nav-unselected:hover :where(span, svg),
+html[data-app-theme] .booking-view .booking-public-nav button:not(.booking-nav-selected):hover,
+html[data-app-theme] .booking-view .booking-public-nav button:not(.booking-nav-selected):hover :where(span, svg) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+.booking-view .booking-public-nav button.booking-nav-selected {
+  background: var(--brand-color) !important;
+  color: var(--brand-contrast-color) !important;
+}
+.booking-view .booking-public-nav button.booking-nav-selected,
+.booking-view .booking-public-nav button.booking-nav-selected :where(span, svg) {
+  color: var(--brand-contrast-color) !important;
+  -webkit-text-fill-color: var(--brand-contrast-color) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+.booking-view .booking-public-nav button[class*="bg-amber-300"],
+.booking-view .booking-public-nav button[class*="bg-cyan-400"] {
+  background: var(--brand-color) !important;
+  color: var(--brand-contrast-color) !important;
+}
+.booking-view .booking-mobile-header .booking-showcase-header { border-color: rgb(255 255 255 / 0.12); }
+.booking-view .booking-showcase-header .booking-cover-title,
+html[data-app-theme] .booking-view .booking-showcase-header .booking-cover-title {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+.booking-view .booking-showcase-header p { color: var(--app-support-muted) !important; }
+.booking-view .booking-footer { background: var(--app-support-surface); border-color: rgb(255 255 255 / 0.12); color: var(--app-support-ink); }
+.booking-view .booking-showcase-header .booking-cover-title,
+.booking-view .booking-showcase-header .booking-cover-badge { font-family: 'Montserrat', 'Geist', ui-sans-serif, system-ui, sans-serif; }
+.booking-view .booking-footer-card {
+  min-width: 0;
+  background: color-mix(in srgb, white 7%, var(--app-support-surface));
+  background: color-mix(in oklch, white 7%, var(--app-support-surface));
+  border-color: rgb(255 255 255 / 0.08);
+  border-radius: 1rem;
+  padding: 1rem;
+}
+.booking-view .booking-footer > div:first-child {
+  align-items: flex-start;
+}
+.booking-view .booking-footer > div:first-child h3,
+.booking-view .booking-footer-card > div:first-child span {
+  font-family: 'Montserrat', 'Geist', ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: 0.04em;
+}
+.booking-view .booking-footer-card > div:first-child span {
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.booking-view .booking-footer-card p {
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+html[data-app-theme="light"] .booking-view .booking-brand-bar a,
+html[data-app-theme="light"] .booking-view .booking-brand-bar span {
+  color: var(--app-support-ink) !important;
+  text-shadow: none !important;
+}
+html[data-app-theme="light"] .booking-view .booking-mobile-header { background: var(--app-support-surface) !important; }
+html[data-app-theme="light"] .booking-view .booking-footer {
+  background: var(--app-support-surface) !important;
+  color: var(--app-support-ink) !important;
+  border-color: rgb(255 255 255 / 0.12) !important;
+}
+html[data-app-theme="light"] .booking-view .booking-public-nav { background: transparent !important; }
+html[data-app-theme="light"] .booking-view .booking-footer-card {
+  background: color-mix(in srgb, white 7%, var(--app-support-surface)) !important;
+  background: color-mix(in oklch, white 7%, var(--app-support-surface)) !important;
+  border-color: rgb(255 255 255 / 0.08) !important;
+}
+html[data-app-theme] .booking-view .booking-footer :where(.booking-footer-accent, .booking-footer-accent *, .text-emerald-400, .text-emerald-300) {
+  color: var(--public-accent) !important;
+  -webkit-text-fill-color: var(--public-accent) !important;
+}
+html[data-app-theme="light"] .booking-view .booking-theme-toggle {
+  color: var(--app-text-primary) !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+}
+html[data-app-theme] .booking-view .booking-footer :where(.booking-footer-title, h1, h2, h3, .booking-footer-text, .text-white, .text-slate-100, .text-slate-200) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+html[data-app-theme] .booking-view .booking-footer :where(.booking-footer-muted, .text-slate-300, .text-slate-400, .text-slate-500) {
+  color: var(--app-support-muted) !important;
+  -webkit-text-fill-color: var(--app-support-muted) !important;
+}
+html[data-app-theme] .booking-view .booking-footer .booking-footer-social {
+  color: var(--app-support-ink) !important;
+  -webkit-text-fill-color: var(--app-support-ink) !important;
+  border-color: rgb(255 255 255 / 0.15) !important;
+}
+html[data-app-theme] .booking-view .booking-footer .booking-footer-social:hover {
+  color: var(--public-accent) !important;
+  -webkit-text-fill-color: var(--public-accent) !important;
+  border-color: var(--public-accent) !important;
+}
+@media (min-width: 640px) {
+  .booking-view .booking-footer > div:nth-child(2) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+html[data-app-theme="light"] .booking-public-shell {
+  background: var(--app-bg-color) !important;
+  color: var(--app-text-primary) !important;
+}
+html[data-app-theme="light"] .booking-view .booking-card-shell {
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+}
+html[data-app-theme="light"] .booking-view .booking-anim,
+html[data-app-theme="light"] .booking-view .booking-progress-stepper {
+  background: var(--app-surface-color) !important;
+}
+html[data-app-theme="light"] .booking-view .booking-progress-stepper {
+  border-color: rgb(0 0 0 / 0.12) !important;
+}
+html[data-app-theme="light"] .booking-view .booking-section-title,
+html[data-app-theme="light"] .booking-view .booking-step-prompt,
+html[data-app-theme="light"] .booking-view .booking-anim :where(.text-white, .text-slate-100) {
+  color: var(--app-text-primary) !important;
+}
+html[data-app-theme="light"] .booking-view .booking-section-number {
+  background: var(--app-support-surface) !important;
+  color: var(--app-support-ink) !important;
+}
+html[data-app-theme="light"] .booking-view .booking-public-nav button.booking-nav-selected,
+html[data-app-theme="light"] .booking-view :where(.bg-emerald-500, .bg-emerald-600, .bg-cyan-400) {
+  background: var(--brand-color) !important;
+  color: var(--brand-contrast-color) !important;
+}
+html[data-app-theme="light"] .booking-view :where(.booking-card, [data-booking-panel], .booking-calendar) {
+  border-color: var(--app-border-color) !important;
+}
+html[data-app-theme="light"] .booking-view :where(input, textarea, select) {
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-primary) !important;
+}
+html[data-app-theme="light"] .booking-view .booking-theme-toggle:hover {
+  background: #f1f5f9 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .booking-view .booking-theme-toggle,
+  .booking-view .booking-theme-toggle * {
+    transition: none !important;
+  }
+}
+html[data-app-theme="light"] .booking-view .booking-showcase-header .booking-cover-title,
+html[data-app-theme="light"] .booking-view .booking-showcase-header .booking-cover-badge {
+  color: #ffffff !important;
+  text-shadow: 0 2px 8px rgba(2, 8, 23, 0.92);
 }
 
 @media (min-width: 640px) {
@@ -2581,7 +3013,40 @@ html[data-app-theme="light"] .meta-mockup-panel .meta-mockup-waba-badge {
 html[data-app-theme="dark"] :where(.app-shell, .app-mobile-modal, .superadmin-view, .auth-view, .booking-view) :is(.text-slate-500, .text-slate-600) {
   color: #94a3b8;
 }
-html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :is(.text-sky-300, .text-sky-400, .text-blue-300, .text-blue-400) {
+
+/* Tema escuro: profundidade por elevação de superfície (regra 8) e acento só nas ações (regra 60-30-10). */
+html[data-app-theme="dark"] {
+  --app-border-color: rgb(255 255 255 / 0.12);
+}
+
+html[data-app-theme="dark"] :where(.app-view, .app-header, .app-sidebar, .app-mobile-modal, .booking-view) {
+  color: var(--app-text-primary);
+}
+
+html[data-app-theme="dark"] :where(.app-view, .app-header, .app-sidebar, .app-mobile-modal, .booking-view) :where(.text-slate-200, .text-slate-300) {
+  color: color-mix(in srgb, var(--app-text-primary) 82%, transparent) !important;
+}
+
+html[data-app-theme="dark"] :where(.app-view, .app-header, .app-sidebar, .app-mobile-modal, .booking-view) :where(.text-slate-400, .text-slate-500, .text-slate-600):not([class~="bg-white"]):not([class~="bg-slate-50"]):not([class~="bg-slate-100"]) {
+  color: var(--app-text-muted) !important;
+}
+
+html[data-app-theme="dark"] :where(.app-view, .app-header, .app-sidebar, .app-mobile-modal, .booking-view) :where([class*="border-slate-"], [class*="border-gray-"]) {
+  border-color: var(--app-border-color) !important;
+}
+
+html[data-app-theme="dark"] :where(.app-view, .app-header, .app-sidebar, .app-mobile-modal, .booking-view) :where([class~="bg-emerald-500"], [class~="bg-emerald-600"], .brand-button-primary) {
+  background: var(--brand-color) !important;
+  color: var(--brand-contrast-color) !important;
+}
+
+html[data-app-theme="dark"] :where(.app-view, .app-header, .app-sidebar, .app-mobile-modal, .booking-view) :where([class~="text-emerald-300"], [class~="text-emerald-400"], [class~="text-amber-300"], [class~="text-amber-400"]) {
+  color: var(--brand-accent-text) !important;
+}
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :is(.text-sky-50, .text-sky-100, .text-sky-200, .text-sky-300, .text-sky-400) {
+  color: #0369a1 !important;
+}
+html[data-app-theme="light"] :where(.app-shell, .app-mobile-modal, .booking-view, .auth-view) :is(.text-blue-50, .text-blue-100, .text-blue-200, .text-blue-300, .text-blue-400) {
   color: #1d4ed8 !important;
 }
 html[data-app-theme="light"] .sync-warning {
@@ -2601,8 +3066,19 @@ html[data-app-theme] :is(.app-shell, .app-view, .app-mobile-modal, .booking-view
 html[data-app-theme] :is(.app-shell, .app-view, .app-mobile-modal, .booking-view, .auth-view) :is(.brand-button-primary, [class~="bg-emerald-500"], [class~="bg-emerald-600"]) > :is(svg, span:not([class~="bg-white"])) {
   color: inherit !important;
 }
+html[data-app-theme] .booking-view .booking-public-nav button.booking-nav-selected,
+html[data-app-theme] .booking-view .booking-public-nav button.booking-nav-selected :where(svg, span) {
+  color: var(--brand-contrast-color) !important;
+  -webkit-text-fill-color: var(--brand-contrast-color) !important;
+}
+html[data-app-theme] .booking-view .booking-public-nav button.booking-nav-selected > span {
+  color: var(--brand-contrast-color) !important;
+  -webkit-text-fill-color: var(--brand-contrast-color) !important;
+  opacity: 1 !important;
+  visibility: visible !important;
+}
 html[data-app-theme="light"] :is(.app-view, .booking-view) :is([class~="bg-emerald-950/30"], [class~="bg-emerald-950/40"]) {
-  background-color: color-mix(in srgb, var(--brand-color) 8%, #fff) !important;
+  background-color: var(--brand-accent-soft) !important;
 }
 
 /* Estado diário do calendário público: lotado se distingue de fechado sem depender apenas da cor. */
@@ -2616,6 +3092,59 @@ html[data-app-theme="light"] :is(.app-view, .booking-view) :is([class~="bg-emera
     transparent 7px
   );
 }
+/* Calendário público segue os tokens 60-30-10 da paleta selecionada em escuro e claro. */
+.booking-view .booking-calendar {
+  background-color: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-primary);
+}
+.booking-view .booking-calendar .booking-calendar-day--past {
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-muted) !important;
+  opacity: 0.55;
+}
+.booking-view .booking-calendar .booking-calendar-day--closed {
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-muted) !important;
+}
+.booking-view .booking-calendar .booking-calendar-day--full {
+  background-color: #24121b !important;
+  border-color: rgb(251 113 133 / 0.5) !important;
+  color: #fda4af !important;
+}
+.booking-view .booking-calendar .booking-calendar-day--available {
+  background: var(--app-surface-elevated) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-primary) !important;
+}
+.booking-view .booking-calendar .booking-calendar-day--selected {
+  background: var(--brand-color) !important;
+  border-color: var(--brand-color) !important;
+  color: var(--brand-contrast-color) !important;
+}
+.booking-view .booking-calendar .booking-calendar-day--selected :where(span) {
+  color: var(--brand-contrast-color) !important;
+}
+.booking-view .booking-calendar .booking-calendar-legend-past {
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
+}
+html[data-app-theme="light"] .booking-view .booking-calendar {
+  background-color: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-primary) !important;
+}
+html[data-app-theme="light"] .booking-view .booking-calendar :where(.text-white, .text-slate-100, .text-slate-200) { color: var(--app-text-primary) !important; }
+html[data-app-theme="light"] .booking-view .booking-calendar :where(.text-slate-400, .text-slate-500, .text-slate-600) { color: var(--app-text-muted) !important; }
+html[data-app-theme="light"] .booking-view .booking-calendar .booking-calendar-day--past { background: var(--app-surface-dark) !important; border-color: var(--app-border-color) !important; color: var(--app-text-muted) !important; }
+html[data-app-theme="light"] .booking-view .booking-calendar .booking-calendar-day--closed { background: var(--app-surface-elevated) !important; border-color: var(--app-border-color) !important; color: var(--app-text-muted) !important; }
+html[data-app-theme="light"] .booking-view .booking-calendar .booking-calendar-day--full { background-color: #fff1f2 !important; border-color: #fda4af !important; color: #be123c !important; }
+html[data-app-theme="light"] .booking-view .booking-calendar .booking-calendar-day--available { background: var(--app-surface-color) !important; border-color: var(--app-border-color) !important; color: var(--app-text-primary) !important; }
+html[data-app-theme="light"] .booking-view .booking-calendar .booking-calendar-day--selected { background: var(--brand-color) !important; border-color: var(--brand-color) !important; color: var(--brand-contrast-color) !important; }
+html[data-app-theme="light"] .booking-view .booking-calendar .booking-calendar-day--selected :where(span) { color: var(--brand-contrast-color) !important; }
+html[data-app-theme="light"] .booking-view .booking-calendar .booking-calendar-legend-past { background: var(--app-surface-dark) !important; border-color: var(--app-border-color) !important; }
 @media (max-width: 767px) {
   .app-header input, .superadmin-view :is(input, select, textarea), .app-mobile-modal :is(input, select, textarea) { font-size: 16px; }
   .app-mobile-modal :is(button, a), .onboarding-checklist button, .superadmin-view button { min-height: 44px; }
@@ -2624,124 +3153,124 @@ html[data-app-theme="light"] :is(.app-view, .booking-view) :is([class~="bg-emera
 
 /* ============================================================
    Fila de Espera Relâmpago (Página Pública de Agendamento)
-   Compatível com tema escuro e tema claro (sem manchas escuras)
+   Compatível com tema escuro e tema claro (60-30-10 sem degradês)
    ============================================================ */
 .public-waitlist-invite-card {
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(15, 23, 42, 0.6) 100%);
-  border-color: rgba(245, 158, 11, 0.35);
+  background: var(--app-surface-color);
+  border-color: var(--app-border-color);
 }
 
 html[data-app-theme="light"] .public-waitlist-invite-card {
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 50%, #fffbeb 100%) !important;
-  border-color: #fcd34d !important;
-  box-shadow: 0 4px 18px -2px rgba(245, 158, 11, 0.18) !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .public-waitlist-invite-card .waitlist-invite-title {
-  color: #78350f !important;
+  color: var(--app-text-primary) !important;
   font-weight: 800 !important;
 }
 
 html[data-app-theme="light"] .public-waitlist-invite-card .waitlist-invite-tag {
-  background-color: #fef08a !important;
-  border-color: #f59e0b !important;
-  color: #854d0e !important;
+  background-color: var(--brand-accent-soft) !important;
+  border-color: var(--brand-color) !important;
+  color: var(--brand-accent-text) !important;
   font-weight: 800 !important;
 }
 
 html[data-app-theme="light"] .public-waitlist-invite-card .waitlist-invite-text {
-  color: #92400e !important;
+  color: var(--app-text-muted) !important;
 }
 
 html[data-app-theme="light"] .public-waitlist-invite-card .waitlist-invite-icon {
-  background-color: #fef08a !important;
-  border-color: #f59e0b !important;
+  background-color: var(--brand-accent-soft) !important;
+  border-color: var(--brand-color) !important;
 }
 
 html[data-app-theme="light"] .public-waitlist-invite-card .waitlist-invite-icon svg {
-  color: #b45309 !important;
+  color: var(--brand-accent-text) !important;
 }
 
 html[data-app-theme="light"] .public-waitlist-invite-card .waitlist-invite-btn {
-  background-color: #f59e0b !important;
-  color: #ffffff !important;
-  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35) !important;
+  background-color: var(--brand-color) !important;
+  color: var(--brand-contrast-color) !important;
+  box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .public-waitlist-invite-card .waitlist-invite-btn svg {
-  fill: #ffffff !important;
-  color: #ffffff !important;
+  fill: var(--brand-contrast-color) !important;
+  color: var(--brand-contrast-color) !important;
 }
 
 /* ============================================================
    Cards de Identificação do Cliente (Página Pública de Agendamento)
-   Tema Escuro (padrão) e Tema Claro Premium (sem fundos escuros residuais)
+   Sem degradês aleatórios — acompanha 60-30-10 da paleta selecionada
    ============================================================ */
 
 /* 1. Tema Escuro (default) */
 .booking-client-card {
-  background: linear-gradient(135deg, rgba(6, 78, 59, 0.3) 0%, rgba(11, 21, 38, 0.85) 60%, rgba(15, 23, 42, 0.95) 100%);
-  border-color: rgba(16, 185, 129, 0.35);
+  background: var(--app-surface-color);
+  border-color: var(--app-border-color);
 }
 .booking-client-card .booking-client-icon,
 .booking-client-identify-card .booking-client-icon {
-  background: rgba(16, 185, 129, 0.18);
-  border-color: rgba(16, 185, 129, 0.35);
-  color: #34d399;
+  background: var(--brand-accent-soft);
+  border-color: color-mix(in srgb, var(--brand-color) 35%, transparent);
+  color: var(--brand-accent-text);
 }
 .booking-client-card .booking-client-name,
 .booking-client-identify-card .booking-client-title {
-  color: #ffffff;
+  color: var(--app-text-primary);
 }
 .booking-client-card .booking-client-tag,
 .booking-client-identify-card .booking-client-tag {
-  background: rgba(16, 185, 129, 0.18);
-  border-color: rgba(16, 185, 129, 0.35);
-  color: #6ee7b7;
+  background: var(--brand-accent-soft);
+  border-color: color-mix(in srgb, var(--brand-color) 35%, transparent);
+  color: var(--brand-accent-text);
 }
 .booking-client-card .booking-client-phone,
 .booking-client-identify-card .booking-client-subtitle {
-  color: #94a3b8;
+  color: var(--app-text-muted);
 }
 .booking-client-card .booking-client-phone strong {
-  color: #f1f5f9;
+  color: var(--app-text-primary);
 }
 .booking-client-card .booking-client-switch-btn {
-  background: rgba(30, 41, 59, 0.8);
-  border-color: rgba(51, 65, 85, 0.8);
-  color: #cbd5e1;
+  background: var(--app-surface-dark);
+  border-color: var(--app-border-color);
+  color: var(--app-text-primary);
 }
 .booking-client-card .booking-client-switch-btn:hover {
-  background: rgba(51, 65, 85, 0.9);
-  color: #ffffff;
+  background: var(--app-surface-elevated);
+  color: var(--app-text-primary);
 }
 
 .booking-client-identify-card {
-  background: linear-gradient(145deg, rgba(6, 78, 59, 0.22) 0%, rgba(11, 21, 38, 0.95) 100%);
-  border-color: rgba(16, 185, 129, 0.35);
+  background: var(--app-surface-color);
+  border-color: var(--app-border-color);
 }
 .booking-client-identify-card .booking-client-input {
-  background-color: rgba(3, 10, 21, 0.85);
-  border-color: rgba(51, 65, 85, 0.8);
-  color: #ffffff;
+  background-color: var(--app-surface-dark);
+  border-color: var(--app-border-color);
+  color: var(--app-text-primary);
 }
 .booking-client-identify-card .booking-client-input:focus {
-  border-color: #10b981;
+  border-color: var(--brand-color);
 }
 .booking-client-identify-card .booking-client-input::placeholder {
-  color: #64748b;
+  color: var(--app-text-muted);
 }
 .booking-client-identify-card .booking-client-prompt {
-  color: #6ee7b7;
+  color: var(--brand-accent-text);
 }
 
 .booking-footer {
-  background-color: rgba(3, 10, 21, 0.65);
-  border-color: rgba(30, 41, 59, 0.8);
+  background-color: var(--app-support-surface);
+  border-color: rgb(255 255 255 / 0.12);
 }
 .booking-footer-card {
-  background-color: #0b1120;
-  border-color: rgba(30, 41, 59, 0.8);
+  background-color: color-mix(in srgb, white 6%, var(--app-support-surface));
+  border-color: rgb(255 255 255 / 0.12);
 }
 
 .booking-locked-overlay {
@@ -2758,88 +3287,73 @@ html[data-app-theme="light"] .public-waitlist-invite-card .waitlist-invite-btn s
 
 /* 2. Tema Claro (html[data-app-theme="light"]) */
 html[data-app-theme="light"] .booking-client-card {
-  background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 65%, #f0fdf4 100%) !important;
-  border-color: #a7f3d0 !important;
-  box-shadow: 0 4px 18px -2px rgba(16, 185, 129, 0.12) !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none !important;
 }
 html[data-app-theme="light"] .booking-client-card .booking-client-icon,
 html[data-app-theme="light"] .booking-client-identify-card .booking-client-icon {
-  background-color: #d1fae5 !important;
-  border-color: #6ee7b7 !important;
-  color: #059669 !important;
+  background-color: var(--brand-accent-soft) !important;
+  border-color: color-mix(in srgb, var(--brand-color) 35%, transparent) !important;
+  color: var(--brand-accent-text) !important;
 }
 html[data-app-theme="light"] .booking-client-card .booking-client-name,
 html[data-app-theme="light"] .booking-client-identify-card .booking-client-title {
-  color: #0f172a !important;
+  color: var(--app-text-primary) !important;
   font-weight: 800 !important;
 }
 html[data-app-theme="light"] .booking-client-card .booking-client-tag,
 html[data-app-theme="light"] .booking-client-identify-card .booking-client-tag {
-  background-color: #d1fae5 !important;
-  border-color: #a7f3d0 !important;
-  color: #065f46 !important;
+  background-color: var(--brand-accent-soft) !important;
+  border-color: color-mix(in srgb, var(--brand-color) 35%, transparent) !important;
+  color: var(--brand-accent-text) !important;
   font-weight: 800 !important;
 }
 html[data-app-theme="light"] .booking-client-card .booking-client-phone,
 html[data-app-theme="light"] .booking-client-identify-card .booking-client-subtitle {
-  color: #475569 !important;
+  color: var(--app-text-muted) !important;
 }
 html[data-app-theme="light"] .booking-client-card .booking-client-phone strong {
-  color: #0f172a !important;
+  color: var(--app-text-primary) !important;
 }
 html[data-app-theme="light"] .booking-client-card .booking-client-switch-btn {
-  background-color: #ffffff !important;
-  border-color: #cbd5e1 !important;
-  color: #334155 !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
+  background-color: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-primary) !important;
+  box-shadow: none !important;
 }
 html[data-app-theme="light"] .booking-client-card .booking-client-switch-btn svg {
-  color: #64748b !important;
+  color: var(--app-text-muted) !important;
 }
 html[data-app-theme="light"] .booking-client-card .booking-client-switch-btn:hover {
-  background-color: #f1f5f9 !important;
-  color: #0f172a !important;
-  border-color: #94a3b8 !important;
+  background-color: var(--app-surface-elevated) !important;
+  color: var(--app-text-primary) !important;
+  border-color: var(--app-border-strong) !important;
 }
 html[data-app-theme="light"] .booking-client-card .booking-client-switch-btn:hover svg {
-  color: #0f172a !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .booking-client-identify-card {
-  background: linear-gradient(135deg, #ecfdf5 0%, #ffffff 75%, #f8fafc 100%) !important;
-  border-color: #a7f3d0 !important;
-  box-shadow: 0 4px 18px -2px rgba(16, 185, 129, 0.12) !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none !important;
 }
 html[data-app-theme="light"] .booking-client-identify-card .booking-client-input {
-  background-color: #ffffff !important;
-  border-color: #cbd5e1 !important;
-  color: #0f172a !important;
+  background-color: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-primary) !important;
 }
 html[data-app-theme="light"] .booking-client-identify-card .booking-client-input:focus {
-  border-color: #10b981 !important;
+  border-color: var(--brand-color) !important;
 }
 html[data-app-theme="light"] .booking-client-identify-card .booking-client-input::placeholder {
-  color: #94a3b8 !important;
+  color: var(--app-text-muted) !important;
 }
 html[data-app-theme="light"] .booking-client-identify-card .booking-client-prompt {
-  color: #065f46 !important;
+  color: var(--brand-accent-text) !important;
 }
 
-html[data-app-theme="light"] .booking-footer {
-  background-color: #f8fafc !important;
-  border-color: #e2e8f0 !important;
-}
-html[data-app-theme="light"] .booking-footer-card {
-  background-color: #ffffff !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
-}
-html[data-app-theme="light"] .booking-footer :where(.text-white, .text-slate-100, .text-slate-200) {
-  color: #0f172a !important;
-}
-html[data-app-theme="light"] .booking-footer :where(.text-slate-300, .text-slate-400) {
-  color: #475569 !important;
-}
 
 html[data-app-theme="light"] .booking-locked-overlay {
   background: rgba(255, 255, 255, 0.9) !important;
@@ -2854,46 +3368,43 @@ html[data-app-theme="light"] .booking-locked-overlay p {
 }
 
 /* Painel inicial: visual leve e tons pastel inspirados na referência. */
-html[data-app-theme="light"] .dashboard-welcome-panel {
-  background:
-    radial-gradient(ellipse at 94% 0%, color-mix(in srgb, var(--brand-color) 16%, #ffffff) 0%, transparent 43%),
-    linear-gradient(118deg, #ffffff 0%, #fbfcfd 56%, color-mix(in srgb, var(--brand-color) 5%, #ffffff) 100%);
-  border: 1px solid rgba(203, 222, 217, 0.78);
-  color: #172b29;
-  box-shadow: 0 12px 34px rgba(34, 65, 58, 0.07);
-}
-
-html[data-app-theme="light"] .dashboard-welcome-panel h2 { color: #172b29 !important; }
-html[data-app-theme="light"] .dashboard-welcome-panel > div:first-child p { color: #71817d !important; }
-
-html[data-app-theme="light"] .dashboard-welcome-panel button {
-  color: #315d55 !important;
-  background: rgba(255, 255, 255, 0.78) !important;
-  border: 1px solid rgba(198, 219, 212, 0.82) !important;
-  box-shadow: 0 2px 8px rgba(34, 65, 58, 0.04);
-}
-
-html[data-app-theme="light"] .dashboard-welcome-panel button:hover {
-  background: #ffffff !important;
-  border-color: rgba(130, 177, 164, 0.82) !important;
-}
-
-html[data-app-theme="light"] .dashboard-welcome-stat {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.86), color-mix(in srgb, var(--brand-color) 6%, rgba(255, 255, 255, 0.88)));
-  border: 1px solid rgba(205, 225, 219, 0.72);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-
-html[data-app-theme="light"] .dashboard-welcome-stat p { color: #58716b !important; }
-
 .dashboard-welcome-panel {
   background: var(--app-surface-color);
-  border: 1px solid var(--app-border);
-  color: #f1f5f9;
+  border: 1px solid var(--app-border-color);
+  color: var(--app-text-primary);
 }
 
-html[data-app-theme="light"] .dashboard-welcome-stat p:first-child { color: #526861 !important; }
-html[data-app-theme="light"] .dashboard-welcome-stat p:last-child { color: #172b29 !important; }
+.dashboard-welcome-panel > div:first-child p {
+  color: var(--app-text-muted) !important;
+}
+
+.dashboard-welcome-panel button {
+  color: var(--app-text-primary) !important;
+  background: var(--app-surface-dark) !important;
+  border: 1px solid var(--app-border-color) !important;
+  box-shadow: none;
+}
+
+.dashboard-welcome-panel button:hover {
+  background: var(--app-surface-elevated) !important;
+  border-color: var(--app-border-strong) !important;
+}
+
+.dashboard-welcome-stat {
+  background: var(--app-surface-dark);
+  border: 1px solid var(--app-border-color);
+  box-shadow: none;
+}
+
+.dashboard-welcome-stat p:first-child { color: var(--app-text-muted) !important; }
+.dashboard-welcome-stat p:last-child { color: var(--app-text-primary) !important; }
+
+html[data-app-theme="light"] .dashboard-welcome-panel {
+  background: var(--app-surface-color);
+  border-color: var(--app-border-color);
+  color: var(--app-text-primary);
+  box-shadow: var(--app-shadow-sm);
+}
 
 @media (max-width: 767px) {
   .app-header button { min-width: 44px; min-height: 44px; }
@@ -2955,23 +3466,23 @@ html[data-app-theme="light"] .pwa-install-guide :where(.bg-slate-900) {
 
 /* Modal da Lista de Espera Pública */
 html[data-app-theme="light"] .public-waitlist-modal-dialog {
-  background: #ffffff !important;
-  border-color: #fcd34d !important;
-  box-shadow: 0 25px 60px -10px rgba(15, 23, 42, 0.25) !important;
+  background: var(--app-surface-color) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: var(--app-shadow-lg) !important;
 }
 
 html[data-app-theme="light"] .public-waitlist-modal-header {
-  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
-  border-color: #fde68a !important;
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] .public-waitlist-modal-dialog h3,
 html[data-app-theme="light"] .public-waitlist-modal-dialog h4 {
-  color: #78350f !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .public-waitlist-modal-dialog .waitlist-modal-sub {
-  color: #92400e !important;
+  color: var(--app-text-muted) !important;
 }
 
 html[data-app-theme="light"] .public-waitlist-modal-dialog .waitlist-modal-desc {
@@ -3059,7 +3570,7 @@ html[data-app-theme="light"] .agendai-feature-card :where(.text-white) {
 
 /* ===== Loaders compactos da marca e esqueletos de conteúdo ===== */
 .booking-view [data-booking-panel] {
-  scroll-margin-top: 1rem;
+  scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 6rem);
 }
 
 .app-brand-loader {
@@ -3067,6 +3578,16 @@ html[data-app-theme="light"] .agendai-feature-card :where(.text-white) {
   display: grid;
   place-items: center;
   border-radius: 9999px;
+}
+
+.auth-brand-logo {
+  animation: authBrandPulse 1.8s ease-in-out infinite;
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-color) 28%, transparent);
+}
+
+@keyframes authBrandPulse {
+  0%, 100% { transform: scale(0.98); box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-color) 24%, transparent); }
+  50% { transform: scale(1.04); box-shadow: 0 0 0 10px color-mix(in srgb, var(--brand-color) 0%, transparent); }
 }
 .app-brand-loader__ring {
   position: absolute;
@@ -3500,12 +4021,12 @@ html:not([data-app-theme="light"]) .whatsapp-divider {
    Adaptação de Tema (Claro / Escuro) para Cards de Clientes Fixos
    ============================================================ */
 
-/* MODO CLARO */
+/* MODO CLARO: Clientes Fixos segue tokens 60-30-10 sem degradês verdes */
 html[data-app-theme="light"] .recurring-hero-card {
-  background-color: #ffffff !important;
-  background-image: linear-gradient(135deg, #ffffff 0%, #f0fdf4 100%) !important;
-  border-color: #bbf7d0 !important;
-  box-shadow: 0 4px 20px -2px rgba(16, 185, 129, 0.1), 0 2px 6px -1px rgba(0, 0, 0, 0.04) !important;
+  background-color: var(--app-surface-color) !important;
+  background-image: none !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .recurring-hero-card .recurring-glow {
@@ -3513,61 +4034,61 @@ html[data-app-theme="light"] .recurring-hero-card .recurring-glow {
 }
 
 html[data-app-theme="light"] .recurring-hero-card .recurring-badge {
-  background: #fef3c7 !important;
-  border-color: #fcd34d !important;
-  color: #92400e !important;
+  background: var(--brand-accent-soft) !important;
+  border-color: var(--brand-color) !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .recurring-hero-card .recurring-status-text {
-  color: #64748b !important;
+  color: var(--app-text-muted) !important;
 }
 
 html[data-app-theme="light"] .recurring-hero-card .recurring-switch-btn {
-  color: #047857 !important;
+  color: var(--brand-accent-text) !important;
 }
 
 html[data-app-theme="light"] .recurring-hero-card .recurring-subcard {
-  background: #ffffff !important;
-  border-color: #e2e8f0 !important;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04) !important;
+  background: var(--app-surface-dark) !important;
+  border-color: var(--app-border-color) !important;
+  box-shadow: none !important;
 }
 
 html[data-app-theme="light"] .recurring-hero-card .recurring-subcard .recurring-label {
-  color: #64748b !important;
+  color: var(--app-text-muted) !important;
 }
 
 html[data-app-theme="light"] .recurring-hero-card .recurring-subcard .recurring-value {
-  color: #0f172a !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .recurring-hero-card .recurring-subcard .recurring-accent {
-  color: #059669 !important;
+  color: var(--brand-accent-text) !important;
 }
 
 html[data-app-theme="light"] .recurring-hero-card .recurring-subcard .recurring-muted {
-  color: #64748b !important;
+  color: var(--app-text-muted) !important;
 }
 
 html[data-app-theme="light"] .recurring-hero-card .recurring-actions-bar {
-  border-top-color: #e2e8f0 !important;
+  border-top-color: var(--app-border-color) !important;
 }
 
 html[data-app-theme="light"] .recurring-hero-card .recurring-prompt-text {
-  color: #475569 !important;
+  color: var(--app-text-muted) !important;
 }
 
 html[data-app-theme="light"] .recurring-hero-card .recurring-prompt-date {
-  color: #0f172a !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .recurring-btn-reschedule {
-  background-color: #ecfeff !important;
-  border-color: #a5f3fc !important;
-  color: #0e7490 !important;
+  background-color: var(--app-support-soft) !important;
+  border-color: var(--app-border-color) !important;
+  color: var(--app-text-primary) !important;
 }
 
 html[data-app-theme="light"] .recurring-btn-reschedule:hover {
-  background-color: #cffafe !important;
+  background-color: var(--app-surface-elevated) !important;
 }
 
 html[data-app-theme="light"] .recurring-btn-cancel {
@@ -3757,10 +4278,9 @@ html[data-app-theme="light"] .superadmin-view .bg-slate-900 {
 }
 
 /* Tipografia */
-html[data-app-theme="light"] .superadmin-view :where(h1, h2, h3, h4).text-white,
-html[data-app-theme="light"] .superadmin-view p.text-white,
-html[data-app-theme="light"] .superadmin-view span.text-white,
-html[data-app-theme="light"] .superadmin-view strong.text-white {
+html[data-app-theme="light"] .superadmin-view :where(h1, h2, h3, h4, p, span, strong, div, a, button).text-white:not(.bg-slate-800):not(.bg-cyan-400):not(.bg-rose-500):not(.bg-emerald-500):not(.bg-emerald-600),
+html[data-app-theme="light"] .superadmin-view .text-slate-100,
+html[data-app-theme="light"] .superadmin-view .text-slate-50 {
   color: #0f172a !important;
 }
 
@@ -3777,24 +4297,35 @@ html[data-app-theme="light"] .superadmin-view .text-slate-200 {
 }
 
 html[data-app-theme="light"] .superadmin-view .text-slate-500 {
-  color: #94a3b8 !important;
+  color: #64748b !important;
 }
 
-html[data-app-theme="light"] .superadmin-view .text-cyan-300 {
-  color: #0891b2 !important;
+html[data-app-theme="light"] .superadmin-view :where(.text-cyan-100, .text-cyan-200, .text-cyan-300) {
+  color: #0e7490 !important;
 }
 
 html[data-app-theme="light"] .superadmin-view .text-cyan-400 {
-  color: #0284c7 !important;
+  color: #0369a1 !important;
 }
 
-html[data-app-theme="light"] .superadmin-view .text-emerald-400 {
-  color: #059669 !important;
+html[data-app-theme="light"] .superadmin-view :where(.text-emerald-100, .text-emerald-200, .text-emerald-300, .text-emerald-400) {
+  color: #047857 !important;
 }
 
-html[data-app-theme="light"] .superadmin-view .text-amber-400,
-html[data-app-theme="light"] .superadmin-view .text-amber-300 {
-  color: #b45309 !important;
+html[data-app-theme="light"] .superadmin-view :where(.text-amber-50, .text-amber-100, .text-amber-200, .text-amber-300, .text-amber-400) {
+  color: #92400e !important;
+}
+
+html[data-app-theme="light"] .superadmin-view :where(.text-purple-300, .text-purple-400) {
+  color: #7e22ce !important;
+}
+
+html[data-app-theme="light"] .superadmin-view :where(.text-blue-300, .text-blue-400) {
+  color: #1d4ed8 !important;
+}
+
+html[data-app-theme="light"] .superadmin-view :where(.text-rose-200, .text-rose-300, .text-rose-400) {
+  color: #be123c !important;
 }
 
 /* Campos de entrada e seleção */
@@ -3908,10 +4439,12 @@ html[data-app-theme="light"] .superadmin-view span.bg-emerald-500\/15 {
   border-color: #a7f3d0 !important;
 }
 
-html[data-app-theme="light"] .superadmin-view span.bg-amber-500\/15 {
+html[data-app-theme="light"] .superadmin-view span.bg-amber-500\/15,
+html[data-app-theme="light"] .superadmin-view :where(button, div, span).bg-amber-300\/10,
+html[data-app-theme="light"] .superadmin-view :where(button, div, span).bg-amber-400\/20 {
   background-color: #fffbeb !important;
-  color: #b45309 !important;
-  border-color: #fde68a !important;
+  color: #92400e !important;
+  border-color: rgb(217 119 6 / 0.3) !important;
 }
 
 html[data-app-theme="light"] .superadmin-view span.bg-rose-500\/15 {
@@ -4002,3 +4535,177 @@ html[data-app-theme="light"] .platform-notice-card time {
 
 
 
+
+/* Página pública de agendamento segue a regra 60-30-10 da paleta do estabelecimento. */
+@media (min-width: 768px) {
+  .booking-view .booking-mobile-header,
+  .booking-view .booking-showcase-header,
+  .booking-view .booking-public-nav {
+    background-color: var(--app-support-surface) !important;
+  }
+  .booking-view .booking-card-shell {
+    border-color: var(--app-border-color) !important;
+  }
+}
+
+.booking-view.booking-standalone {
+  background: var(--app-bg-color) !important;
+}
+.booking-view.booking-standalone .booking-card-shell {
+  overflow: visible !important;
+  border: 0 !important;
+  border-radius: 28px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.booking-view.booking-standalone .booking-mobile-header {
+  overflow: hidden;
+  border-radius: 28px 28px 0 0;
+  background: var(--app-support-surface) !important;
+  color: var(--app-support-ink);
+}
+.booking-view.booking-standalone .booking-reference-brand {
+  min-height: 8.5rem;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.5rem;
+  border-bottom: 0;
+  text-align: center;
+}
+.booking-view.booking-standalone .booking-brand-link {
+  justify-content: center;
+}
+.booking-view.booking-standalone .booking-brand-link svg {
+  width: 8.5rem;
+  height: auto;
+}
+.booking-view.booking-standalone .booking-brand-tagline {
+  display: block;
+  color: var(--app-support-muted) !important;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.booking-view.booking-standalone .booking-reference-showcase > div:first-child {
+  padding-top: 1.25rem;
+  padding-bottom: 1.5rem;
+}
+.booking-view.booking-standalone .booking-reference-showcase > div:first-child > div {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  row-gap: 0.45rem;
+  text-align: center;
+}
+.booking-view.booking-standalone .booking-reference-showcase > div:first-child > p {
+  display: block !important;
+  margin-top: 0.35rem;
+  color: var(--app-support-muted) !important;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  text-align: center;
+}
+.booking-view.booking-standalone .booking-reference-showcase .organization-avatar {
+  order: 1;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-width: 2px;
+}
+.booking-view.booking-standalone .booking-reference-showcase .booking-cover-title {
+  order: 2;
+  width: 100%;
+  text-align: center;
+  margin-top: 0.2rem;
+  font-size: clamp(0.95rem, 2vw, 1.2rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.booking-view.booking-standalone .booking-reference-showcase > div:first-child > div > p {
+  display: block !important;
+  order: 3;
+  width: 100%;
+  margin: 0.35rem 0 0;
+  color: var(--app-support-muted) !important;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  text-align: center;
+}
+.booking-view.booking-standalone .booking-reference-showcase p {
+  max-width: 42rem;
+  margin-inline: auto;
+}
+.booking-view.booking-standalone .booking-public-nav {
+  max-width: 52rem;
+  margin-top: 0;
+  padding: 0.75rem 1rem 1rem;
+}
+.booking-view.booking-standalone .booking-public-nav button {
+  min-height: 3.5rem;
+  border-radius: 0.9rem;
+  font-size: 0.92rem;
+}
+.booking-view.booking-standalone .booking-step-stack {
+  margin: 0 !important;
+  padding: clamp(1.25rem, 3vw, 2.5rem) !important;
+  background: var(--app-bg-color) !important;
+  display: flex;
+  flex-direction: column;
+}
+.booking-view.booking-standalone .booking-step-stack > [data-booking-panel] {
+  padding: clamp(1.25rem, 3vw, 2.25rem) !important;
+  border: 1px solid var(--app-border-color) !important;
+  border-radius: 1.5rem !important;
+  background: var(--app-surface-color) !important;
+  box-shadow: none !important;
+}
+.booking-view.booking-standalone .booking-step-stack > [data-booking-panel] .booking-section-title {
+  color: var(--app-text-primary) !important;
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  letter-spacing: 0.08em;
+}
+.booking-view.booking-standalone .booking-step-stack > [data-booking-panel] .booking-section-number {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 1rem;
+  background: var(--app-support-surface) !important;
+  color: var(--app-support-ink) !important;
+  font-size: 1.5rem;
+}
+.booking-view.booking-standalone .booking-step-stack > [data-booking-panel] .booking-card {
+  min-height: 6.5rem;
+  border-color: var(--app-border-color) !important;
+  border-radius: 0.75rem;
+  background: var(--app-surface-dark) !important;
+  color: var(--app-text-primary);
+}
+.booking-view.booking-standalone .booking-step-stack > [data-booking-panel] .booking-card:hover,
+.booking-view.booking-standalone .booking-step-stack > [data-booking-panel] .booking-card:focus-visible {
+  border-color: var(--brand-color) !important;
+  background: var(--app-surface-elevated) !important;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand-color) 18%, transparent);
+}
+.booking-view.booking-standalone .booking-step-stack > [data-booking-panel] .booking-card :where(.text-white, .text-slate-100, .text-slate-200) {
+  color: var(--app-text-primary) !important;
+}
+.booking-view.booking-standalone .booking-step-stack > [data-booking-panel] .booking-card :where(.text-slate-300, .text-slate-400, .text-slate-500) {
+  color: var(--app-text-muted) !important;
+}
+@media (max-width: 639px) {
+  .booking-view.booking-standalone .booking-reference-brand {
+    min-height: 7.25rem;
+  }
+  .booking-view.booking-standalone .booking-reference-showcase .booking-cover-title {
+    font-size: 0.95rem;
+  }
+  .booking-view.booking-standalone .booking-public-nav button {
+    min-height: 3rem;
+    font-size: 0.72rem;
+  }
+  .booking-view.booking-standalone .booking-step-stack > [data-booking-panel] {
+    border-radius: 1.25rem !important;
+  }
+}

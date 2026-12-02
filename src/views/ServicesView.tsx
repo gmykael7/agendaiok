@@ -1,27 +1,40 @@
-import { appConfirm } from '../components/common/ConfirmDialog';
+import { appConfirm, appToast } from '../components/common/ConfirmDialog';
 import { Modal } from "../components/common/Modal";
 import React, { useState } from 'react';
 import { Scissors, Plus, Clock, Trash2, Edit3, X, Sparkles, Coffee, HeartHandshake } from 'lucide-react';
 import { ActionButton } from '../components/common/ActionButton';
-import { Service } from '../types';
+import { Organization, Service } from '../types';
+import { getBusinessTerminology } from '../utils/businessType';
 
 interface ServicesViewProps {
+  org?: Organization;
   services: Service[];
   setServices: React.Dispatch<React.SetStateAction<Service[]>>;
 }
 
-const DEFAULT_CATEGORIES = ['Cabelo', 'Barba', 'Combos', 'Estética', 'Sobrancelha', 'Experiências', 'Day Spa', 'Planos', 'Outros'];
+const BARBERSHOP_CATEGORIES = ['Cabelo', 'Barba', 'Combos', 'Sobrancelha', 'Experiências', 'Day Spa', 'Planos', 'Outros'];
+const SALON_CATEGORIES = ['Cabelo', 'Escova & Finalização', 'Coloração & Mechas', 'Unhas & Manicure', 'Sobrancelha & Cílios', 'Maquiagem', 'Estética', 'Day Spa', 'Planos', 'Outros'];
 
-const EXPERIENCE_PRESETS: Service[] = [
+const BARBERSHOP_EXPERIENCE_PRESETS: Service[] = [
   { id: 'experience-father-son', name: 'Plano Pai & Filho', description: 'Dois cortes, ritual de boas-vindas e registro da evolução dos cortes.', badge: 'Experiência em família', price: 0, duration_minutes: 75, category: 'Experiências', active: false },
   { id: 'experience-day-spa-60', name: 'Day Spa Masculino 60', description: 'Corte, barba e cuidado facial express para sair renovado.', badge: 'Presente perfeito', price: 0, duration_minutes: 60, category: 'Day Spa', active: false },
   { id: 'experience-day-spa-120', name: 'Day Spa Masculino 120', description: 'Ritual completo com corte, barba, pele, massagem express e mãos.', badge: 'Experiência completa', price: 0, duration_minutes: 120, category: 'Day Spa', active: false },
 ];
 
+const SALON_EXPERIENCE_PRESETS: Service[] = [
+  { id: 'experience-salon-spa-60', name: 'Day Spa & Relaxamento', description: 'Lavagem relaxante, hidratação profunda e escova modelada.', badge: 'Momento especial', price: 0, duration_minutes: 60, category: 'Day Spa', active: false },
+  { id: 'experience-salon-beauty-120', name: 'Dia de Beleza Completo', description: 'Ritual com hidratação, escova, manicure e design de sobrancelhas.', badge: 'Experiência completa', price: 0, duration_minutes: 120, category: 'Day Spa', active: false },
+  { id: 'experience-salon-nails-hair', name: 'Combo Cabelo & Unhas', description: 'Escova modelada + manicure e pedicure em um único atendimento.', badge: 'Mais procurado', price: 0, duration_minutes: 90, category: 'Estética', active: false },
+];
+
 export const ServicesView: React.FC<ServicesViewProps> = ({
+  org,
   services,
   setServices,
 }) => {
+  const term = getBusinessTerminology(org);
+  const categoriesList = term.isSalon ? SALON_CATEGORIES : BARBERSHOP_CATEGORIES;
+  const experiencePresets = term.isSalon ? SALON_EXPERIENCE_PRESETS : BARBERSHOP_EXPERIENCE_PRESETS;
   const [showModal, setShowModal] = useState(false);
   const [editingService, setEditingService] = useState<Service | null>(null);
 
@@ -34,7 +47,10 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
   const [badge, setBadge] = useState('');
   const [presetMessage, setPresetMessage] = useState('');
 
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'loading' | 'success'>('idle');
+
   const openAddModal = () => {
+    setSaveStatus('idle');
     setEditingService(null);
     setName('');
     setPrice('');
@@ -46,6 +62,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
   };
 
   const openEditModal = (service: Service) => {
+    setSaveStatus('idle');
     setEditingService(service);
     setName(service.name);
     setPrice(service.price.toString());
@@ -55,8 +72,6 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
     setBadge(service.badge || '');
     setShowModal(true);
   };
-
-  const [saveStatus, setSaveStatus] = useState<'idle' | 'loading' | 'success'>('idle');
 
   const handleSaveService = (e: React.FormEvent) => {
     e.preventDefault();
@@ -91,6 +106,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
     }
 
     setSaveStatus('success');
+    appToast(editingService ? 'Serviço atualizado!' : 'Serviço cadastrado!');
     window.setTimeout(() => {
       setShowModal(false);
       setSaveStatus('idle');
@@ -109,9 +125,9 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
 
   const addExperiencePresets = () => {
     const existingNames = new Set(services.map(service => service.name.trim().toLocaleLowerCase('pt-BR')));
-    const additions = EXPERIENCE_PRESETS
+    const additions = experiencePresets
       .filter(service => !existingNames.has(service.name.toLocaleLowerCase('pt-BR')))
-      .map(service => ({ ...service, id: `${service.id}-${Date.now()}`, org_id: services[0]?.org_id }));
+      .map(service => ({ ...service, id: `${service.id}-${Date.now()}`, org_id: org?.id || services[0]?.org_id }));
     if (additions.length === 0) {
       setPresetMessage('As experiências sugeridas já estão no catálogo.');
       return;
@@ -142,43 +158,43 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
         </button>
       </div>
 
-      <section className="services-experience-panel rounded-3xl border border-cyan-400/20 bg-gradient-to-r from-cyan-400/[0.07] via-[#121B2E] to-amber-300/[0.06] p-4 sm:p-5 shadow-md">
+      <section className="services-experience-panel rounded-[24px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-cyan-400/25 bg-cyan-400/10 text-cyan-200"><HeartHandshake className="w-5 h-5" /></div>
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] border border-[var(--app-border-color)] bg-[var(--app-support-soft)] text-[var(--brand-accent-text)]"><HeartHandshake className="w-5 h-5" strokeWidth={2} /></div>
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-cyan-200">Experiências que fidelizam</p>
-              <h3 className="mt-1 text-sm font-black text-white">Pai & Filho e Day Spa prontos para configurar</h3>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-400">Inclua também o lounge no ritual: café especial, água saborizada, Wi‑Fi, videogame e um espaço para conversar ou trabalhar.</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[var(--brand-accent-text)]">Experiências que fidelizam</p>
+              <h3 className="mt-1 text-sm font-black text-[var(--app-text-primary)]">{term.isSalon ? 'Day Spa e Pacotes de Beleza prontos para configurar' : 'Pai & Filho e Day Spa prontos para configurar'}</h3>
+              <p className="mt-1 text-[11px] leading-relaxed text-[var(--app-text-muted)]">{term.isSalon ? 'Inclua também mimos de recepção no ritual: café especial, água saborizada, Wi‑Fi e atendimento acolhedor.' : 'Inclua também o lounge no ritual: café especial, água saborizada, Wi‑Fi, videogame e um espaço para conversar ou trabalhar.'}</p>
             </div>
           </div>
-          <button type="button" onClick={addExperiencePresets} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-300/10 px-3.5 py-2.5 text-xs font-black text-cyan-100 transition hover:bg-cyan-300/15 active:scale-95"><Coffee className="w-4 h-4" />Adicionar como rascunho</button>
+          <button type="button" onClick={addExperiencePresets} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-[12px] border border-[var(--app-border-color)] bg-[var(--app-support-soft)] px-3.5 py-2.5 text-xs font-black text-[var(--app-text-primary)] transition hover:brightness-95 active:scale-95"><Coffee className="w-4 h-4 text-[var(--brand-accent-text)]" />Adicionar como rascunho</button>
         </div>
-        {presetMessage && <p className="mt-3 rounded-xl border border-cyan-400/15 bg-slate-950/35 px-3 py-2 text-[11px] text-cyan-100">{presetMessage}</p>}
+        {presetMessage && <p className="mt-3 rounded-[10px] border border-[var(--app-border-color)] bg-[var(--app-surface-dark)] px-3 py-2 text-[11px] text-[var(--app-text-primary)]">{presetMessage}</p>}
       </section>
 
       {/* LISTA OU EMPTY STATE */}
       {services.length === 0 ? (
-        <div className="bg-[#121B2E] border border-slate-800 rounded-3xl p-8 sm:p-12 text-center max-w-md mx-auto space-y-4 shadow-xl">
-          <div className="w-16 h-16 bg-emerald-500/10 text-emerald-400 rounded-2xl flex items-center justify-center mx-auto border border-emerald-500/20 shadow-sm">
+        <div className="bg-[var(--app-surface-color)] border border-[var(--app-border-color)] rounded-[24px] p-8 sm:p-12 text-center max-w-md mx-auto space-y-4">
+          <div className="w-16 h-16 bg-[var(--brand-accent-soft)] text-[var(--brand-accent-text)] rounded-[16px] flex items-center justify-center mx-auto border border-[var(--brand-color)]">
             <Scissors className="w-8 h-8" />
           </div>
           <div>
-            <h3 className="text-lg font-bold text-white">Nenhum serviço cadastrado</h3>
-            <p className="text-xs text-slate-400 mt-1">
-              Adicione cortes, barba ou combos para começar a receber agendamentos.
+            <h3 className="text-lg font-bold text-[var(--app-text-primary)]">Nenhum serviço cadastrado</h3>
+            <p className="text-xs text-[var(--app-text-muted)] mt-1">
+              {term.isSalon ? 'Adicione corte, escova, manicure ou tratamentos para começar a receber agendamentos.' : 'Adicione cortes, barba ou combos para começar a receber agendamentos.'}
             </p>
           </div>
           <button
             onClick={openAddModal}
-            className="px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs transition-all shadow-lg shadow-emerald-500/10 active:scale-95 inline-flex items-center gap-2"
+            className="px-5 py-3 bg-[var(--brand-color)] text-[var(--brand-contrast-color)] font-bold rounded-[12px] text-xs transition-all hover:brightness-105 active:scale-95 inline-flex items-center gap-2"
           >
             <Plus className="w-4 h-4" />
             Cadastrar Primeiro Serviço
           </button>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] gap-3.5 sm:gap-4">
           {services.map((service, index) => (
             <div 
               key={service.id} 
@@ -268,14 +284,14 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Ex: Corte Degrade Navalhado"
+                    placeholder={term.isSalon ? 'Ex: Corte Feminino e Escova' : 'Ex: Corte Degrade Navalhado'}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label htmlFor="services-field-5" className="block text-xs font-semibold text-slate-300 mb-1">Descrição curta</label>
-                  <textarea id="services-field-5" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={180} rows={2} placeholder="Ex.: Inclui café especial e cuidado facial express" className="w-full resize-none bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+                  <textarea id="services-field-5" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={180} rows={2} placeholder={term.isSalon ? 'Ex.: Inclui lavagem, hidratação e finalização' : 'Ex.: Inclui café especial e cuidado facial express'} className="w-full resize-none bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
                 </div>
 
                 <div>
@@ -290,6 +306,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
                     </label>
                     <input id="services-field-2"
                       type="number"
+                      min="0"
                       step="0.01"
                       required
                       value={price}
@@ -305,6 +322,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
                     </label>
                     <input id="services-field-3"
                       type="number"
+                      min="1"
                       required
                       value={duration}
                       onChange={(e) => setDuration(e.target.value)}
@@ -323,7 +341,7 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
                   >
-                    {DEFAULT_CATEGORIES.map((cat) => (
+                    {(category && !categoriesList.includes(category) ? [...categoriesList, category] : categoriesList).map((cat) => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
                   </select>

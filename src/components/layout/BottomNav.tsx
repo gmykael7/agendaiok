@@ -223,11 +223,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                 <Icon
                   active={isActive}
                   className={`h-5 w-5 transition-colors duration-200 ${
-                    isActive ? 'text-[var(--brand-color,#34d399)]' : 'text-slate-400 group-hover:text-slate-200'
+                    isActive ? 'text-[var(--brand-accent-text)]' : 'text-[var(--app-text-muted)] group-hover:text-[var(--app-text-primary)]'
                   }`}
                 />
                 {showBadge && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-0.5 rounded-full bg-amber-400 text-slate-950 text-[9px] font-black flex items-center justify-center font-mono shadow-sm">
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-0.5 rounded-full bg-[var(--brand-color)] text-[var(--brand-contrast-color)] text-[9px] font-black flex items-center justify-center font-mono">
                     {pendingCount > 9 ? '9+' : pendingCount}
                   </span>
                 )}
@@ -235,8 +235,8 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               <span
                 className={`max-w-full truncate text-[10px] tracking-tight leading-none mt-0.5 transition-all duration-200 ${
                   isActive
-                    ? 'font-bold text-[var(--brand-color,#34d399)]'
-                    : 'font-medium text-slate-400 dark:text-slate-400'
+                    ? 'font-bold text-[var(--brand-accent-text)]'
+                    : 'font-medium text-[var(--app-text-muted)]'
                 }`}
               >
                 {label}

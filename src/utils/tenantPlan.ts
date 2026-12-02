@@ -1,7 +1,7 @@
 export type TenantPlan = 'free' | 'team' | 'trial' | 'basic' | 'professional' | 'premium';
 
 export const TEAM_PLAN_PRICE_LABEL = 'R$ 59,90/mês';
-export const FREE_TEAM_LIMIT_MESSAGE = `O plano gratuito inclui 1 barbeiro ativo. Para adicionar mais profissionais, ative o plano Equipe por ${TEAM_PLAN_PRICE_LABEL} para toda a equipe com o suporte do AgendAI.`;
+export const FREE_TEAM_LIMIT_MESSAGE = `O plano gratuito inclui 1 profissional ativo. Para adicionar mais profissionais, ative o plano Equipe por ${TEAM_PLAN_PRICE_LABEL} para toda a equipe com o suporte do AgendAI.`;
 
 type PlanAccount = { plan?: string; account_status?: string };
 type Professional = { id?: string; active?: boolean };

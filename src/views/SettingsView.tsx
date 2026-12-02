@@ -1,18 +1,18 @@
-import { appConfirm } from '../components/common/ConfirmDialog';
+import { appAlert, appConfirm, appToast } from '../components/common/ConfirmDialog';
 import { MotionPreference } from '../components/common/MotionPreference';
 import { readStoredArray } from '../utils/storage';
 import React, { useEffect, useRef, useState } from 'react';
 import { useClipboard } from '../hooks/useClipboard';
 import {
-  Building2, Settings, Phone, MapPin, Clock,
+  Building2, Settings, Phone, MapPin, Clock, AlertTriangle,
   Sparkles, RotateCcw, Check, Copy, ExternalLink, Share2, Smartphone, Download, Upload,
   Palette, BellRing, ShieldCheck, CloudDownload, Loader2, Info, MessageSquareText, Image as ImageIcon, Tv2, Youtube, Music2, Eye, EyeOff, DollarSign, Volume2, CalendarOff, Trash2,
-  Layout, CheckCircle, Flame, Moon, Sun, Monitor, Plus, ArrowUp, ArrowDown, Instagram, Facebook, AtSign, Globe2, MapPinned, LocateFixed, Power,
-  Gift, Award
+  Layout, CheckCircle, Flame, Moon, Sun, Monitor, Plus, ArrowUp, ArrowDown, Instagram, Facebook, AtSign, Globe2, MapPinned, LocateFixed,
+  Gift, Award, Scissors
 } from 'lucide-react';
 import { LoyaltyCardWidget } from '../components/loyalty/LoyaltyCardWidget';
-import { BusinessClosurePeriod, Organization, PublicGalleryImage } from '../types';
-import { AppThemeMode, AppThemePreference, MODERN_PALETTES, ModernPalette, findModernPalette, applyAppTheme } from '../config/theme';
+import { BusinessClosurePeriod, BusinessType, Organization, PublicGalleryImage } from '../types';
+import { AppThemeMode, AppThemePreference, DEFAULT_MODERN_PALETTE_ID, MODERN_PALETTES, ModernPalette, findModernPalette, applyAppTheme } from '../config/theme';
 import { INITIAL_ORG, INITIAL_SERVICES, INITIAL_BARBERS, INITIAL_APPOINTMENTS } from '../data/mockData';
 import { restoreLastCloudBackup, saveTvSettingsToCloud } from '../services/cloudSync';
 import { enablePushNotifications, getPushSubscriptionState, getPushSupportMessage } from '../services/pushNotifications';
@@ -20,6 +20,7 @@ import { getAdminAppUrl, getClientBookingUrl, getTvDisplayUrl } from '../config/
 import { getReadableTextColor } from '../utils/color';
 import { isSafePublicUrl, PUBLIC_GALLERY_LIMIT, sanitizePublicGallery, sanitizeSocialLinks, SOCIAL_LINK_KEYS, SocialLinkKey } from '../utils/publicShowcase';
 import { BRAZIL_STATES } from '../utils/directory';
+import { BUSINESS_TYPE_OPTIONS, getBusinessTerminology, normalizeBusinessType } from '../utils/businessType';
 
 interface SettingsViewProps {
   section?: 'general' | 'appearance';
@@ -68,24 +69,31 @@ interface SettingsToggleProps {
   disabledLabel?: string;
 }
 
-/** Ação textual: o estado atual fica no selo e este botão diz exatamente o que fará. */
+/** Switch acessível: destaque colorido indica ligado; neutro escuro indica desligado. */
 const SettingsToggle: React.FC<SettingsToggleProps> = ({ checked, onClick, label, disabled = false, disabledLabel }) => (
   <button
     type="button"
+    role="switch"
+    aria-checked={checked}
     onClick={onClick}
-    aria-pressed={checked}
     aria-label={disabled ? disabledLabel || label : `${checked ? 'Desativar' : 'Ativar'} ${label}`}
     title={disabled ? disabledLabel || label : `${checked ? 'Desativar' : 'Ativar'} ${label}`}
     disabled={disabled}
-    className={`inline-flex h-11 min-w-28 shrink-0 items-center justify-center gap-2 rounded-xl border px-3 text-xs font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1120] disabled:cursor-not-allowed disabled:opacity-55 ${checked ? 'border-slate-600 bg-slate-800 text-white hover:border-slate-500 hover:bg-slate-700' : 'border-emerald-400 bg-emerald-500 text-slate-950 hover:bg-emerald-400'}`}
+    className={`inline-flex h-11 min-w-28 shrink-0 items-center justify-between gap-2.5 rounded-xl border px-3 text-xs font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1120] disabled:cursor-not-allowed disabled:opacity-55 ${
+      checked
+        ? 'border-emerald-400 bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+        : 'border-[var(--app-border-color)] bg-slate-800/90 text-slate-200 hover:bg-slate-700'
+    }`}
   >
-    <Power aria-hidden="true" className="h-4 w-4" />
-    {disabled ? 'Complete os dados' : checked ? 'Desativar' : 'Ativar'}
+    <span>{disabled ? 'Complete' : checked ? 'Ativo' : 'Inativo'}</span>
+    <span aria-hidden="true" className={`flex h-5 w-8 items-center rounded-full p-0.5 transition-colors ${checked ? 'justify-end bg-slate-950/25' : 'justify-start bg-slate-950/60'}`}>
+      <span className="h-3.5 w-3.5 rounded-full bg-white shadow-sm" />
+    </span>
   </button>
 );
 
 const FeatureState: React.FC<{ active: boolean; pendingLabel?: string }> = ({ active, pendingLabel }) => (
-  <span className={`inline-flex min-h-7 items-center rounded-full border px-2.5 text-[10px] font-black uppercase tracking-wide ${pendingLabel ? 'border-amber-400/35 bg-amber-400/10 text-amber-200' : active ? 'border-emerald-400/35 bg-emerald-400/10 text-emerald-200' : 'border-slate-300 bg-slate-100 text-slate-600'}`}>
+  <span className={`inline-flex min-h-7 items-center rounded-full border px-2.5 text-[10px] font-black uppercase tracking-wide ${pendingLabel ? 'border-amber-500/35 bg-amber-500/15 text-amber-900 dark:border-amber-400/35 dark:bg-amber-400/10 dark:text-amber-200' : active ? 'border-[var(--brand-color)] bg-[var(--brand-accent-soft)] text-[var(--brand-accent-text)]' : 'border-[var(--app-border-color)] bg-[var(--app-surface-dark)] text-[var(--app-text-muted)]'}`}>
     {pendingLabel || (active ? 'Ativado' : 'Desativado')}
   </span>
 );
@@ -103,11 +111,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const isLight = appThemeMode === 'light';
   const [name, setName] = useState(org.name);
+  const [businessType, setBusinessType] = useState<BusinessType>(() => normalizeBusinessType(org.business_type));
+  const term = getBusinessTerminology(businessType);
   const [backupNotice, setBackupNotice] = useState('');
   const [ownerName, setOwnerName] = useState(org.owner_name || '');
   const [slug, setSlug] = useState(org.slug);
   const [phone, setPhone] = useState(org.phone);
   const [pixKey, setPixKey] = useState(org.pix_key || '');
+  const [infinitePayHandle, setInfinitePayHandle] = useState(org.infinitepay_handle || '');
   const [pixHolder, setPixHolder] = useState(org.pix_holder || '');
   const [address, setAddress] = useState(org.address || '');
   const [city, setCity] = useState(org.city || '');
@@ -130,11 +141,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [closureEnd, setClosureEnd] = useState(org.close_hour || '20:00');
   const [closureReason, setClosureReason] = useState('Fechado excepcionalmente');
 
-  // A personalização visual da barbearia inclui as novas paletas modernas de design.
-  const [primaryColor, setPrimaryColor] = useState(org.primary_color || '#10b981');
-  const [themePalette, setThemePalette] = useState<string>(
-    org.theme_palette || findModernPalette(org.primary_color)?.id || 'emerald'
-  );
+  const resolveInitialTheme = (nextOrg: Organization) => {
+    const matched = findModernPalette(nextOrg.theme_palette)
+      || (nextOrg.theme_palette === 'custom' ? undefined : findModernPalette(nextOrg.primary_color));
+    const untouchedDefault = !nextOrg.theme_palette && (!nextOrg.primary_color || ['#10b981', '#09184d', '#18d4c8', '#2f6bff', '#008cff'].includes(nextOrg.primary_color.toLowerCase()));
+    const palette = matched || (untouchedDefault ? findModernPalette(DEFAULT_MODERN_PALETTE_ID) : undefined);
+    return {
+      paletteId: palette ? palette.id : 'custom',
+      color: palette ? palette.primary : (nextOrg.primary_color || '#FFB020'),
+    };
+  };
+
+  // A personalização visual da barbearia segue a regra de proporção 60-30-10.
+  const initialThemeState = resolveInitialTheme(org);
+  const [primaryColor, setPrimaryColor] = useState(initialThemeState.color);
+  const [themePalette, setThemePalette] = useState<string>(initialThemeState.paletteId);
 
   const [coverImageUrl, setCoverImageUrl] = useState(org.cover_image_url || '');
   const [logoImageUrl, setLogoImageUrl] = useState(org.logo_image_url || '');
@@ -144,25 +165,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     return Object.fromEntries(SOCIAL_LINK_KEYS.map((key) => [key, links[key] || ''])) as Record<SocialLinkKey, string>;
   });
   const [tvEnabled, setTvEnabled] = useState(org.tv_enabled === true);
+  const tvPaidEnabled = org.tv_paid_enabled === true;
+  const tvTrialEndsAt = org.tv_trial_ends_at ? Date.parse(org.tv_trial_ends_at) : NaN;
+  const tvTrialActive = Number.isFinite(tvTrialEndsAt) && tvTrialEndsAt > Date.now();
+  const tvAccessEnabled = tvPaidEnabled || tvTrialActive;
   const [tvMediaType, setTvMediaType] = useState<'youtube' | 'spotify' | 'apple_music' | 'audio' | 'institutional'>(org.tv_media_type || (org.tv_youtube_url ? 'youtube' : 'institutional'));
   const [tvMediaUrl, setTvMediaUrl] = useState(org.tv_media_url || org.tv_youtube_url || '');
   const [tvVisualMode, setTvVisualMode] = useState<'player_queue' | 'brand_queue' | 'brand_products_queue'>(org.tv_visual_mode || 'player_queue');
   const [tvAnimations, setTvAnimations] = useState(org.tv_animations !== false);
-  const [tvNotice, setTvNotice] = useState(org.tv_notice || 'Obrigado pela preferência. Aguarde seu atendimento e fique à vontade!');
+  const [tvNotice, setTvNotice] = useState(org.tv_notice ?? 'Obrigado pela preferência. Aguarde seu atendimento e fique à vontade!');
   const [tvShowClientNames, setTvShowClientNames] = useState(org.tv_show_client_names === true);
   const [tvShowPrices, setTvShowPrices] = useState(org.tv_show_prices === true);
   const [tvSoundEnabled, setTvSoundEnabled] = useState(org.tv_sound_enabled !== false);
   const [tvSoundVolume, setTvSoundVolume] = useState(Math.min(100, Math.max(0, Number(org.tv_sound_volume ?? 70))));
   const [tvSoundStyle, setTvSoundStyle] = useState<'bell' | 'soft' | 'attention'>(org.tv_sound_style || 'bell');
-  const [confirmTemplate, setConfirmTemplate] = useState(org.whatsapp_confirm_template || 'Olá {cliente}! Seu horário na {barbearia} está confirmado para {data} às {horario}. Serviço: {servico}. Valor: R$ {valor}.');
-  const [reminderTemplate, setReminderTemplate] = useState(org.whatsapp_reminder_template || 'Olá {cliente}! Passando para lembrar do seu horário na {barbearia} em {data} às {horario}. Serviço: {servico}.');
-  const [thanksTemplate, setThanksTemplate] = useState(org.whatsapp_thanks_template || 'Olá {cliente}! Obrigado por escolher a {barbearia}. Foi um prazer atender você. Até a próxima!');
-  const [inactiveTemplate, setInactiveTemplate] = useState(org.whatsapp_inactive_template || 'Olá {cliente}! Sentimos sua falta na {barbearia}. Que tal reservar seu próximo horário?');
+  const [confirmTemplate, setConfirmTemplate] = useState(org.whatsapp_confirm_template ?? 'Olá {cliente}! Seu horário na {barbearia} está confirmado para {data} às {horario}. Serviço: {servico}. Valor: R$ {valor}.');
+  const [reminderTemplate, setReminderTemplate] = useState(org.whatsapp_reminder_template ?? 'Olá {cliente}! Passando para lembrar do seu horário na {barbearia} em {data} às {horario}. Serviço: {servico}.');
+  const [thanksTemplate, setThanksTemplate] = useState(org.whatsapp_thanks_template ?? 'Olá {cliente}! Obrigado por escolher a {barbearia}. Foi um prazer atender você. Até a próxima!');
+  const [inactiveTemplate, setInactiveTemplate] = useState(org.whatsapp_inactive_template ?? 'Olá {cliente}! Sentimos sua falta na {barbearia}. Que tal reservar seu próximo horário?');
   const [loyaltyEnabled, setLoyaltyEnabled] = useState(org.loyalty_enabled !== false);
   const [loyaltyTargetStamps, setLoyaltyTargetStamps] = useState(org.loyalty_target_stamps || 10);
-  const [loyaltyRewardDescription, setLoyaltyRewardDescription] = useState(org.loyalty_reward_description || '1 Corte Grátis');
+  const [loyaltyRewardDescription, setLoyaltyRewardDescription] = useState(org.loyalty_reward_description ?? '1 Corte Grátis');
   const [savedSuccess, setSavedSuccess] = useState(false);
+  const [autoSaveState, setAutoSaveState] = useState<'idle' | 'saving' | 'saved' | 'invalid' | 'error'>('idle');
+  const [autoSaveError, setAutoSaveError] = useState('');
+  const [closureError, setClosureError] = useState('');
   const savedSuccessTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tvSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastCommittedOrgJsonRef = useRef<string>('');
   const publicClipboard = useClipboard();
   const mobileClipboard = useClipboard();
   const tvClipboard = useClipboard();
@@ -179,11 +209,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const directoryHasRequiredLocation = Boolean(city.trim()) && BRAZIL_STATES.includes(state.toUpperCase());
 
   useEffect(() => {
+    const incomingJson = JSON.stringify(org);
+    if (incomingJson === lastCommittedOrgJsonRef.current) return;
     setName(org.name);
+    setBusinessType(normalizeBusinessType(org.business_type));
     setOwnerName(org.owner_name || '');
     setSlug(org.slug);
     setPhone(org.phone);
     setPixKey(org.pix_key || '');
+    setInfinitePayHandle(org.infinitepay_handle || '');
     setPixHolder(org.pix_holder || '');
     setAddress(org.address || '');
     setCity(org.city || '');
@@ -199,8 +233,9 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setBreakEnd(org.break_end || '14:00');
     setRotationEnabled(org.rotation_enabled === true);
     setClosedPeriods(Array.isArray(org.closed_periods) ? org.closed_periods : []);
-    setPrimaryColor(org.primary_color || '#10b981');
-    setThemePalette(org.theme_palette || findModernPalette(org.primary_color)?.id || 'emerald');
+    const nextTheme = resolveInitialTheme(org);
+    setPrimaryColor(nextTheme.color);
+    setThemePalette(nextTheme.paletteId);
     setCoverImageUrl(org.cover_image_url || '');
     setLogoImageUrl(org.logo_image_url || '');
     setGalleryImages(sanitizePublicGallery(org.public_gallery));
@@ -211,19 +246,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setTvMediaUrl(org.tv_media_url || org.tv_youtube_url || '');
     setTvVisualMode(org.tv_visual_mode || 'player_queue');
     setTvAnimations(org.tv_animations !== false);
-    setTvNotice(org.tv_notice || 'Obrigado pela preferência. Aguarde seu atendimento e fique à vontade!');
+    setTvNotice(org.tv_notice ?? 'Obrigado pela preferência. Aguarde seu atendimento e fique à vontade!');
     setTvShowClientNames(org.tv_show_client_names === true);
     setTvShowPrices(org.tv_show_prices === true);
     setTvSoundEnabled(org.tv_sound_enabled !== false);
     setTvSoundVolume(Math.min(100, Math.max(0, Number(org.tv_sound_volume ?? 70))));
     setTvSoundStyle(org.tv_sound_style || 'bell');
-    setConfirmTemplate(org.whatsapp_confirm_template || 'Olá {cliente}! Seu horário na {barbearia} está confirmado para {data} às {horario}. Serviço: {servico}. Valor: R$ {valor}.');
-    setReminderTemplate(org.whatsapp_reminder_template || 'Olá {cliente}! Passando para lembrar do seu horário na {barbearia} em {data} às {horario}. Serviço: {servico}.');
-    setThanksTemplate(org.whatsapp_thanks_template || 'Olá {cliente}! Obrigado por escolher a {barbearia}. Foi um prazer atender você. Até a próxima!');
-    setInactiveTemplate(org.whatsapp_inactive_template || 'Olá {cliente}! Sentimos sua falta na {barbearia}. Que tal reservar seu próximo horário?');
+    setConfirmTemplate(org.whatsapp_confirm_template ?? 'Olá {cliente}! Seu horário na {barbearia} está confirmado para {data} às {horario}. Serviço: {servico}. Valor: R$ {valor}.');
+    setReminderTemplate(org.whatsapp_reminder_template ?? 'Olá {cliente}! Passando para lembrar do seu horário na {barbearia} em {data} às {horario}. Serviço: {servico}.');
+    setThanksTemplate(org.whatsapp_thanks_template ?? 'Olá {cliente}! Obrigado por escolher a {barbearia}. Foi um prazer atender você. Até a próxima!');
+    setInactiveTemplate(org.whatsapp_inactive_template ?? 'Olá {cliente}! Sentimos sua falta na {barbearia}. Que tal reservar seu próximo horário?');
     setLoyaltyEnabled(org.loyalty_enabled !== false);
     setLoyaltyTargetStamps(org.loyalty_target_stamps || 10);
-    setLoyaltyRewardDescription(org.loyalty_reward_description || '1 Corte Grátis');
+    setLoyaltyRewardDescription(org.loyalty_reward_description ?? getBusinessTerminology(org).loyaltyExample);
   }, [org]);
 
   useEffect(() => {
@@ -246,10 +281,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const buildUpdatedOrg = (periods: BusinessClosurePeriod[] = closedPeriods): Organization => ({
     ...org,
     name: name.trim(),
+    business_type: businessType,
     owner_name: ownerName.trim() || undefined,
     slug: slug.trim().toLowerCase().replace(/[^a-z0-9-]/g, ''),
     phone: phone.trim(),
     pix_key: pixKey.trim() || undefined,
+    infinitepay_handle: infinitePayHandle.trim().replace(/^\$/, '') || undefined,
     pix_holder: pixHolder.trim() || undefined,
     address: address.trim() || undefined,
     city: city.trim() || undefined,
@@ -273,27 +310,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     social_links: sanitizeSocialLinks(socialLinks),
     loyalty_enabled: loyaltyEnabled,
     loyalty_target_stamps: loyaltyTargetStamps,
-    loyalty_reward_description: loyaltyRewardDescription.trim() || undefined,
-    tv_enabled: tvEnabled,
+    loyalty_reward_description: loyaltyRewardDescription.trim(),
+    tv_enabled: tvAccessEnabled && tvEnabled,
+    tv_paid_enabled: tvPaidEnabled,
     tv_youtube_url: tvMediaType === 'youtube' ? (tvMediaUrl.trim() || undefined) : undefined,
     tv_media_type: tvMediaType,
     tv_media_url: tvMediaType === 'institutional' ? undefined : (tvMediaUrl.trim() || undefined),
     tv_visual_mode: tvMediaType === 'institutional' && tvVisualMode === 'player_queue' ? 'brand_products_queue' : tvVisualMode,
     tv_animations: tvAnimations,
-    tv_notice: tvNotice.trim() || undefined,
+    tv_notice: tvNotice.trim(),
     tv_show_client_names: tvShowClientNames,
     tv_show_prices: tvShowPrices,
     tv_sound_enabled: tvSoundEnabled,
     tv_sound_volume: tvSoundVolume,
     tv_sound_style: tvSoundStyle,
-    whatsapp_confirm_template: confirmTemplate.trim() || undefined,
-    whatsapp_reminder_template: reminderTemplate.trim() || undefined,
-    whatsapp_thanks_template: thanksTemplate.trim() || undefined,
-    whatsapp_inactive_template: inactiveTemplate.trim() || undefined,
+    whatsapp_confirm_template: confirmTemplate.trim(),
+    whatsapp_reminder_template: reminderTemplate.trim(),
+    whatsapp_thanks_template: thanksTemplate.trim(),
+    whatsapp_inactive_template: inactiveTemplate.trim(),
   });
 
+  const validateCurrentSettings = (): string => {
+    if (section === 'appearance') {
+      const invalidGalleryIndex = galleryImages.findIndex((image) => !isSafePublicUrl(image.image_url));
+      if (invalidGalleryIndex >= 0) {
+        return `Informe um link HTTPS válido na foto ${invalidGalleryIndex + 1} do carrossel.`;
+      }
+      const invalidSocialKey = SOCIAL_LINK_KEYS.find((key) => socialLinks[key].trim() && !isSafePublicUrl(socialLinks[key]));
+      if (invalidSocialKey) {
+        return 'Os links das redes sociais precisam começar com https:// e ser válidos.';
+      }
+    }
+
+    if (section === 'general' && breakEnabled) {
+      if (!breakStart || !breakEnd || breakStart >= breakEnd) {
+        return 'Intervalo de descanso inválido: o horário final precisa ser depois do horário inicial.';
+      }
+      if (breakStart < openHour || breakEnd > closeHour) {
+        return `O período de descanso precisa ficar dentro do horário de funcionamento ${term.prepositionDaDo}.`;
+      }
+    }
+
+    return '';
+  };
+
+  const commitOrgUpdate = (nextOrg: Organization) => {
+    lastCommittedOrgJsonRef.current = JSON.stringify(nextOrg);
+    setOrg(nextOrg);
+  };
+
   const autoSaveFingerprint = JSON.stringify([
-    name, ownerName, slug, phone, pixKey, pixHolder, address, city, state, neighborhood, directoryVisible, directoryLatitude, directoryLongitude,
+    name, businessType, ownerName, slug, phone, pixKey, infinitePayHandle, pixHolder, address, city, state, neighborhood, directoryVisible, directoryLatitude, directoryLongitude,
     openHour, closeHour, breakEnabled, breakStart, breakEnd, rotationEnabled, closedPeriods,
     primaryColor, themePalette, coverImageUrl, logoImageUrl, galleryImages, socialLinks,
     loyaltyEnabled, loyaltyTargetStamps, loyaltyRewardDescription,
@@ -307,27 +374,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (autoSaveFingerprint === lastAutoSaveFingerprintRef.current) return;
     lastAutoSaveFingerprintRef.current = autoSaveFingerprint;
 
-    const hasInvalidAppearanceField = section === 'appearance' && (
-      galleryImages.some((image) => !isSafePublicUrl(image.image_url))
-      || SOCIAL_LINK_KEYS.some((key) => socialLinks[key].trim() && !isSafePublicUrl(socialLinks[key]))
-    );
-    const hasInvalidBreak = section === 'general' && breakEnabled && (
-      !breakStart || !breakEnd || breakStart >= breakEnd
-      || breakStart < openHour || breakEnd > closeHour
-    );
-    if (hasInvalidAppearanceField || hasInvalidBreak) return;
+    const validationError = validateCurrentSettings();
+    if (validationError) {
+      if (tvSyncTimerRef.current) clearTimeout(tvSyncTimerRef.current);
+      setAutoSaveState('invalid');
+      setAutoSaveError(validationError);
+      setSavedSuccess(false);
+      return;
+    }
 
+    setAutoSaveError('');
     const nextOrg = buildUpdatedOrg();
     if (JSON.stringify(nextOrg) === JSON.stringify(org)) return;
 
-    setOrg(nextOrg);
-    setSavedSuccess(true);
-    if (savedSuccessTimerRef.current) clearTimeout(savedSuccessTimerRef.current);
-    savedSuccessTimerRef.current = setTimeout(() => setSavedSuccess(false), 3000);
+    commitOrgUpdate(nextOrg);
+    setAutoSaveState('saving');
+
+    if (tvSyncTimerRef.current) clearTimeout(tvSyncTimerRef.current);
+    tvSyncTimerRef.current = setTimeout(async () => {
+      const tvResult = await saveTvSettingsToCloud(nextOrg);
+      if (!tvResult.ok) {
+        setAutoSaveState('error');
+        setAutoSaveError(tvResult.error || 'Alteração salva no painel, mas falhou ao atualizar a TV na nuvem.');
+        return;
+      }
+      setAutoSaveState('saved');
+      setSavedSuccess(true);
+      if (savedSuccessTimerRef.current) clearTimeout(savedSuccessTimerRef.current);
+      savedSuccessTimerRef.current = setTimeout(() => setSavedSuccess(false), 3000);
+    }, 700);
   }, [autoSaveFingerprint, section]);
 
   useEffect(() => () => {
     if (savedSuccessTimerRef.current) clearTimeout(savedSuccessTimerRef.current);
+    if (tvSyncTimerRef.current) clearTimeout(tvSyncTimerRef.current);
   }, []);
 
   const saveDirectoryLocation = () => {
@@ -361,18 +441,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   };
 
   const handleAddClosure = () => {
+    setClosureError('');
     if (!closureDate) {
-      alert('Escolha a data do fechamento.');
+      setClosureError('Escolha a data do fechamento.');
       return;
     }
     const { allDay, start, end } = resolveClosureTimes();
     if (!allDay) {
       if (!start || !end || start >= end) {
-        alert('Defina um período de fechamento válido.');
+        setClosureError('Defina um período de fechamento válido (fim após o início).');
         return;
       }
       if (start < openHour || end > closeHour) {
-        alert('O fechamento excepcional precisa ficar dentro do horário normal de funcionamento.');
+        setClosureError('O fechamento excepcional precisa ficar dentro do horário normal de funcionamento.');
         return;
       }
     }
@@ -387,17 +468,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     };
     const next = [...closedPeriods, period].sort((a, b) => `${a.date}-${a.start || ''}`.localeCompare(`${b.date}-${b.start || ''}`));
     setClosedPeriods(next);
-    setOrg(buildUpdatedOrg(next));
+    commitOrgUpdate(buildUpdatedOrg(next));
     setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
+    setAutoSaveState('saved');
+    appToast('Período de fechamento adicionado!');
+    if (savedSuccessTimerRef.current) clearTimeout(savedSuccessTimerRef.current);
+    savedSuccessTimerRef.current = setTimeout(() => setSavedSuccess(false), 3000);
   };
 
   const handleRemoveClosure = (id: string) => {
     const next = closedPeriods.filter((period) => period.id !== id);
     setClosedPeriods(next);
-    setOrg(buildUpdatedOrg(next));
+    commitOrgUpdate(buildUpdatedOrg(next));
     setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
+    setAutoSaveState('saved');
+    appToast('Período reaberto!');
+    if (savedSuccessTimerRef.current) clearTimeout(savedSuccessTimerRef.current);
+    savedSuccessTimerRef.current = setTimeout(() => setSavedSuccess(false), 3000);
   };
 
   const handleAddGalleryImage = () => {
@@ -429,41 +516,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (section === 'appearance') {
-      const invalidGalleryIndex = galleryImages.findIndex((image) => !isSafePublicUrl(image.image_url));
-      if (invalidGalleryIndex >= 0) {
-        alert(`Informe um link HTTPS válido na foto ${invalidGalleryIndex + 1} do carrossel.`);
-        return;
-      }
-      const invalidSocialKey = SOCIAL_LINK_KEYS.find((key) => socialLinks[key].trim() && !isSafePublicUrl(socialLinks[key]));
-      if (invalidSocialKey) {
-        alert('Os links das redes sociais precisam começar com https:// e ser válidos.');
-        return;
-      }
-    }
-
-    if (section === 'general' && breakEnabled) {
-      if (!breakStart || !breakEnd || breakStart >= breakEnd) {
-        alert('Defina um intervalo de descanso válido. O horário final precisa ser depois do horário inicial.');
-        return;
-      }
-      if (breakStart < openHour || breakEnd > closeHour) {
-        alert('O período de descanso precisa ficar dentro do horário de funcionamento da barbearia.');
-        return;
-      }
-    }
-
-    const nextOrg = buildUpdatedOrg();
-    setOrg(nextOrg);
-
-    const tvResult = await saveTvSettingsToCloud(nextOrg);
-    if (!tvResult.ok) {
-      alert(tvResult.error || 'As configurações foram alteradas no painel, mas não foi possível atualizar a TV na nuvem.');
+    const validationError = validateCurrentSettings();
+    if (validationError) {
+      setAutoSaveState('invalid');
+      setAutoSaveError(validationError);
+      void appAlert(validationError, { title: 'Revise os campos', tone: 'warning' });
       return;
     }
 
+    if (tvSyncTimerRef.current) clearTimeout(tvSyncTimerRef.current);
+    const nextOrg = buildUpdatedOrg();
+    commitOrgUpdate(nextOrg);
+    setAutoSaveState('saving');
+    setAutoSaveError('');
+
+    const tvResult = await saveTvSettingsToCloud(nextOrg);
+    if (!tvResult.ok) {
+      const errMsg = tvResult.error || 'As configurações foram alteradas no painel, mas não foi possível atualizar a TV na nuvem.';
+      setAutoSaveState('error');
+      setAutoSaveError(errMsg);
+      void appAlert(errMsg, { title: 'Sincronização da TV', tone: 'warning' });
+      return;
+    }
+
+    setAutoSaveState('saved');
     setSavedSuccess(true);
-    setTimeout(() => setSavedSuccess(false), 3000);
+    appToast('Configurações salvas e sincronizadas!');
+    if (savedSuccessTimerRef.current) clearTimeout(savedSuccessTimerRef.current);
+    savedSuccessTimerRef.current = setTimeout(() => setSavedSuccess(false), 3000);
   };
 
   const handleEnableNotifications = async () => {
@@ -481,7 +561,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setCloudRestoreMessage('');
     try {
       const data = await restoreLastCloudBackup();
-      if (!data.org) throw new Error('Backup sem dados da barbearia.');
+      if (!data.org) throw new Error('Backup sem dados do estabelecimento.');
       localStorage.setItem('agendai_current_org', JSON.stringify(data.org));
       localStorage.setItem('agendai_all_orgs', JSON.stringify(data.savedOrgs || [data.org]));
       localStorage.setItem('agendai_services', JSON.stringify(data.services || []));
@@ -554,10 +634,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       if (parsed.appointments) localStorage.setItem('agendai_appointments', JSON.stringify(parsed.appointments));
       if (parsed.clients) localStorage.setItem('agendai_clients', JSON.stringify(parsed.clients));
       localStorage.setItem('agendai_session_active', 'true');
-      alert('✅ Backup restaurado com sucesso! A página será atualizada.');
-      window.location.reload();
+      appToast('Backup restaurado! Atualizando...');
+      window.setTimeout(() => window.location.reload(), 600);
     } catch {
-      alert('❌ Erro: Formato de JSON de backup inválido.');
+      void appAlert('Formato de JSON de backup inválido. Verifique o arquivo selecionado.', { title: 'Erro ao importar backup', tone: 'error' });
     }
   };
 
@@ -568,7 +648,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
             {section === 'appearance' ? <Palette className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400" /> : <Settings className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400" />}
-            {section === 'appearance' ? 'Aparência da Barbearia' : 'Perfil, Horários e Recursos'}
+            {section === 'appearance' ? `Aparência ${term.prepositionDaDo}` : 'Perfil, Horários e Recursos'}
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
             {section === 'appearance'
@@ -622,35 +702,57 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* PERSONALIZAÇÃO AVANÇADA DE TEMA E IDENTIDADE VISUAL */}
       <form onSubmit={handleSave} className="space-y-6">
-        <div className="fixed bottom-6 right-6 z-40 hidden md:flex items-center justify-end gap-3 pointer-events-none">
-          {savedSuccess && (
-            <span role="status" aria-live="polite" className="settings-save-toast pointer-events-auto rounded-xl border px-3 py-2.5 text-xs font-semibold shadow-xl backdrop-blur flex items-center gap-1">
-              <Check className="w-4 h-4" /> Salvo com sucesso!
-            </span>
-          )}
-          <button type="submit" className="pointer-events-auto px-5 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs sm:text-sm transition-all shadow-xl shadow-black/30 active:scale-98">
-            {section === 'appearance' ? 'Salvar Aparência' : 'Salvar Configurações'}
-          </button>
-        </div>
+        {(autoSaveError || autoSaveState === 'saving' || savedSuccess) && (
+          <div
+            role="status"
+            aria-live="polite"
+            className={`rounded-2xl border px-4 py-3 text-xs font-semibold flex items-center justify-between gap-3 ${
+              autoSaveError
+                ? 'border-amber-500/40 bg-amber-500/10 text-amber-200'
+                : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200'
+            }`}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {autoSaveError ? (
+                <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" strokeWidth={2.25} />
+              ) : autoSaveState === 'saving' ? (
+                <Loader2 className="w-4 h-4 shrink-0 animate-spin text-emerald-400" strokeWidth={2.25} />
+              ) : (
+                <Check className="w-4 h-4 shrink-0 text-emerald-400" strokeWidth={2.5} />
+              )}
+              <span className="truncate">
+                {autoSaveError || (autoSaveState === 'saving' ? 'Salvando alterações automaticamente...' : 'Alterações salvas automaticamente')}
+              </span>
+            </div>
+            {autoSaveError && (
+              <button
+                type="submit"
+                className="shrink-0 rounded-xl bg-amber-400 px-3 py-1.5 text-[11px] font-black text-slate-950 hover:bg-amber-300"
+              >
+                Validar
+              </button>
+            )}
+          </div>
+        )}
 
         {section === 'appearance' && (
-          <div className={`${isLight ? 'bg-white border-slate-200 text-slate-800' : 'bg-[#121B2E] border-slate-800 text-white'} border p-5 sm:p-7 rounded-3xl space-y-7 shadow-xl`}>
-            <div className={`flex items-start gap-3 border-b ${isLight ? 'border-slate-200' : 'border-slate-800'} pb-5`}>
-              <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
-                <Palette className="w-5 h-5" />
+          <div className={`${isLight ? 'bg-white text-slate-800' : 'bg-[#1A1D23] text-white'} border border-[var(--app-border-color)] p-5 sm:p-7 rounded-[24px] space-y-7`}>
+            <div className={`flex items-start gap-3 border-b border-[var(--app-border-color)] pb-5`}>
+              <div className="w-10 h-10 rounded-[12px] bg-[var(--app-support-soft)] border border-[var(--app-border-color)] flex items-center justify-center text-[var(--app-text-primary)] shrink-0">
+                <Palette className="w-5 h-5" strokeWidth={2} />
               </div>
               <div>
-                <h3 className={`text-base font-bold tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>Aparência simples e consistente</h3>
-                <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>O AgendAI usa os temas claro e escuro. Personalize também com as novas paletas de estilo modernas.</p>
+                <h3 className={`text-base font-bold tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>Aparência com regra 60-30-10</h3>
+                <p className={`text-xs mt-0.5 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>60% fundo calmo, 30% suporte estrutural e 10% cor de destaque apenas nos botões principais.</p>
               </div>
             </div>
 
             <section className="space-y-3">
               <div className="flex items-center gap-2">
-                <Layout className="w-4 h-4 text-emerald-400" />
+                <Layout className="w-4 h-4 text-[var(--app-text-muted)]" strokeWidth={2.25} />
                 <h4 className={`text-xs font-bold uppercase tracking-wider ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>Tema do sistema</h4>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3" role="radiogroup" aria-label="Tema do sistema">
                 {[
                   { mode: 'system' as const, title: 'Automático', description: 'Acompanha este aparelho.', icon: Monitor },
                   { mode: 'dark' as const, title: 'Modo escuro', description: 'Foco e contraste para o dia a dia.', icon: Moon },
@@ -661,57 +763,67 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     <button
                       key={mode}
                       type="button"
+                      role="radio"
+                      aria-checked={active}
                       onClick={() => mode === 'system' ? followSystemTheme() : setAppThemeMode(mode)}
-                      aria-pressed={active}
-                      className={`flex items-center gap-3 rounded-2xl border p-4 text-left transition-all ${
+                      className={`flex items-center gap-3 rounded-[16px] border p-3.5 text-left transition-all ${
                         active
-                          ? 'border-emerald-400 bg-emerald-500/10 ring-1 ring-emerald-400/30'
+                          ? 'border-[var(--brand-color)] bg-[var(--brand-accent-soft)] ring-1 ring-[var(--brand-color)]'
                           : isLight
-                            ? 'border-slate-200 bg-slate-50/80 hover:bg-slate-100 hover:border-slate-300'
-                            : 'border-slate-800 bg-[#0B1120] hover:border-slate-700'
+                            ? 'border-[var(--app-border-color)] bg-[var(--app-surface-dark)] hover:bg-white'
+                            : 'border-[var(--app-border-color)] bg-[var(--app-surface-dark)] hover:bg-[var(--app-surface-elevated)]'
                       }`}
                     >
-                      <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${mode === 'dark' ? 'bg-slate-800 text-slate-100' : mode === 'light' ? 'bg-slate-100 text-slate-900' : 'bg-[linear-gradient(135deg,#f8fafc_50%,#0f172a_50%)] text-slate-700 ring-1 ring-slate-300 shadow-inner'}`}>
-                        <Icon className="w-5 h-5" />
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] ${mode === 'dark' ? 'bg-slate-800 text-slate-100' : mode === 'light' ? 'bg-slate-100 text-slate-900' : 'bg-[linear-gradient(135deg,#f8fafc_50%,#0f172a_50%)] text-slate-700 ring-1 ring-black/10'}`}>
+                        <Icon className="w-5 h-5" strokeWidth={2.25} />
                       </span>
-                      <span>
+                      <span className="min-w-0 flex-1">
                         <strong className={`block text-sm ${isLight ? 'text-slate-900' : 'text-white'}`}>{title}</strong>
-                        <span className={`block mt-0.5 text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>{description}</span>
+                        <span className={`block mt-0.5 text-xs ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>{description}</span>
                       </span>
-                      {active && <Check className="ml-auto w-5 h-5 text-emerald-400" />}
+                      <span
+                        aria-hidden="true"
+                        className={`ml-auto flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
+                          active
+                            ? 'border-[var(--brand-color)] bg-[var(--brand-color)]'
+                            : 'border-[var(--app-border-strong)] bg-transparent'
+                        }`}
+                      >
+                        {active && <span className="h-2 w-2 rounded-full bg-[var(--brand-contrast-color)]" />}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-              <p className={`text-[11px] ${isLight ? 'text-slate-400' : 'text-slate-500'}`}>No modo automático, cada aparelho acompanha sua própria configuração de aparência.</p>
+              <p className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-500'}`}>No modo automático, cada aparelho acompanha sua própria configuração de aparência.</p>
             </section>
 
-            <section className={`space-y-3 pt-5 border-t ${isLight ? 'border-slate-200' : 'border-slate-800'}`}>
+            <section className="space-y-3 pt-5 border-t border-[var(--app-border-color)]">
               <div className="flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-cyan-400" />
+                <Sparkles className="w-4 h-4 text-[var(--app-text-muted)]" strokeWidth={2.25} />
                 <h4 className={`text-xs font-bold uppercase tracking-wider ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>Animações</h4>
               </div>
               <MotionPreference />
             </section>
 
-            {/* PALETAS DE DESIGN MODERNAS */}
-            <section className={`space-y-4 pt-5 border-t ${isLight ? 'border-slate-200' : 'border-slate-800'}`}>
-              <div className="flex items-center justify-between">
+            {/* PALETAS 60-30-10 */}
+            <section className="space-y-4 pt-5 border-t border-[var(--app-border-color)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-amber-400" />
-                  <h4 className={`text-xs font-bold uppercase tracking-wider ${isLight ? 'text-slate-800' : 'text-slate-300'}`}>Paletas de Design Modernas</h4>
+                  <Sparkles className="w-4 h-4 text-[var(--brand-accent-text)]" strokeWidth={2.25} />
+                  <h4 className={`text-xs font-bold uppercase tracking-wider ${isLight ? 'text-slate-800' : 'text-slate-300'}`}>Paletas 60 · 30 · 10</h4>
                 </div>
-                <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-cyan-400/10 text-cyan-400 border border-cyan-400/20">
-                  Estilo Visual Novo
+                <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-full bg-[var(--app-support-soft)] text-[var(--app-text-primary)] border border-[var(--app-border-color)]">
+                  Regra de Proporção Visual
                 </span>
               </div>
-              <p className={`text-xs ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                Selecione uma das paletas modernas inspiradas em gradientes de alta tecnologia. Elas personalizam botões, badges, bordas e destaques do AgendAI:
+              <p className={`text-xs ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                Escolha uma paleta equilibrada em OKLCH: 60% superfície calma, 30% cor de suporte e 10% destaque nas ações principais.
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5" role="radiogroup" aria-label="Paletas de Design Modernas">
                 {MODERN_PALETTES.map((palette) => {
-                  const isSelected = (themePalette === palette.id) || (!themePalette && primaryColor.toLowerCase() === palette.primary.toLowerCase());
+                  const isSelected = themePalette === palette.id;
                   return (
                     <button
                       key={palette.id}
@@ -723,196 +835,182 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         setThemePalette(palette.id);
                         applyAppTheme(appThemeMode, palette.primary, palette.id);
                       }}
-                      className={`group relative flex flex-col p-4 rounded-3xl border text-left transition-all duration-200 outline-none ${
+                      className={`group relative flex flex-col p-3.5 rounded-[24px] border text-left transition-all duration-200 outline-none ${
                         isSelected
                           ? isLight
-                            ? 'bg-white shadow-xl ring-2 scale-[1.02]'
-                            : 'bg-[#121B2E] shadow-xl ring-2 scale-[1.02]'
+                            ? 'bg-white ring-2 scale-[1.01]'
+                            : 'bg-[var(--app-surface-elevated)] ring-2 scale-[1.01]'
                           : isLight
-                            ? 'bg-slate-50/90 border-slate-200 hover:border-slate-300 hover:bg-white hover:shadow-md'
-                            : 'bg-[#0B1120] border-slate-800 hover:border-slate-700 hover:bg-[#121B2E]/60'
+                            ? 'bg-[var(--app-surface-dark)] border-[var(--app-border-color)] hover:bg-white'
+                            : 'bg-[var(--app-surface-dark)] border-[var(--app-border-color)] hover:bg-[var(--app-surface-color)]'
                       }`}
                       style={{
-                        boxShadow: isSelected ? `0 12px 28px -4px ${palette.primary}33` : undefined,
-                        borderColor: isSelected ? palette.primary : undefined,
+                        borderColor: isSelected ? palette.accent : undefined,
+                        boxShadow: isSelected ? `0 0 0 1px ${palette.accent}` : undefined,
                       }}
                     >
                       {/* Top Header */}
-                      <div className="flex items-center justify-between mb-3 w-full">
-                        <div>
-                          <div className="flex items-center gap-2">
+                      <div className="flex items-start justify-between mb-3 w-full gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <h5 className={`text-sm font-black tracking-tight ${isLight ? 'text-slate-900' : 'text-white'}`}>{palette.name}</h5>
                             {palette.badge && (
-                              <span
-                                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-                                style={{
-                                  backgroundColor: `${palette.primary}20`,
-                                  color: palette.colors[1] || palette.primary,
-                                  border: `1px solid ${palette.primary}40`,
-                                }}
-                              >
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--app-support-soft)] text-[var(--app-text-primary)] border border-[var(--app-border-color)]">
                                 {palette.badge}
                               </span>
                             )}
                           </div>
-                          <p className={`text-[11px] mt-0.5 ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>{palette.tagline}</p>
+                          <p className={`text-[11px] mt-0.5 ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>{palette.tagline}</p>
                         </div>
                         <div
-                          className={`w-6 h-6 rounded-full flex items-center justify-center transition-all ${
+                          aria-hidden="true"
+                          className={`w-5 h-5 rounded-full flex items-center justify-center border-2 transition-all shrink-0 ${
                             isSelected
-                              ? 'shadow-md scale-110'
+                              ? 'scale-105'
                               : isLight
-                                ? 'bg-slate-200/80 text-transparent border border-slate-300 group-hover:border-slate-400'
-                                : 'bg-slate-800/60 text-transparent border border-slate-700 group-hover:border-slate-500'
+                                ? 'border-black/25 bg-transparent'
+                                : 'border-white/25 bg-transparent'
                           }`}
-                          style={isSelected ? { backgroundColor: palette.primary, color: getReadableTextColor(palette.primary) } : undefined}
+                          style={isSelected ? { borderColor: palette.accent, backgroundColor: palette.accent } : undefined}
                         >
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          {isSelected && (
+                            <span
+                              className="w-2 h-2 rounded-full"
+                              style={{ backgroundColor: getReadableTextColor(palette.accent) }}
+                            />
+                          )}
                         </div>
                       </div>
 
-                      {/* Swatches Capsule */}
-                      <div className={`w-full rounded-2xl p-2.5 flex items-center justify-center gap-2 border shadow-inner mb-2.5 ${
-                        isLight
-                          ? 'bg-slate-100/90 border-slate-200'
-                          : 'bg-black/35 border-white/10'
-                      }`}>
-                        {palette.colors.map((hex, idx) => (
-                          <span
-                            key={idx}
-                            title={hex}
-                            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full border-2 transition-transform group-hover:scale-110 shrink-0 ${
-                              isLight ? 'border-white shadow-sm' : 'border-white/20 shadow-md'
-                            }`}
-                            style={{ backgroundColor: hex }}
-                          />
-                        ))}
+                      {/* 60% / 30% / 10% Proportion Bar */}
+                      <div className="w-full rounded-[10px] overflow-hidden border border-[var(--app-border-color)] flex h-7 mb-2.5" aria-hidden="true">
+                        <span
+                          className="w-[60%] h-full flex items-center pl-2 text-[10px] font-bold"
+                          style={{
+                            backgroundColor: palette.colors[0],
+                            color: getReadableTextColor(palette.colors[0]),
+                          }}
+                        >
+                          60%
+                        </span>
+                        <span
+                          className="w-[30%] h-full flex items-center justify-center text-[10px] font-bold"
+                          style={{
+                            backgroundColor: palette.colors[1],
+                            color: getReadableTextColor(palette.colors[1]),
+                          }}
+                        >
+                          30%
+                        </span>
+                        <span
+                          className="w-[10%] h-full"
+                          style={{ backgroundColor: palette.colors[2] }}
+                        />
                       </div>
 
-                      {/* Hex Codes Pill */}
-                      <div className={`w-full rounded-xl px-2.5 py-1 flex items-center justify-between text-[10px] font-mono font-medium border mb-2.5 ${
-                        isLight
-                          ? 'bg-slate-100/80 text-slate-600 border-slate-200'
-                          : 'bg-black/20 text-slate-300 border-white/5'
+                      {/* Swatches + Hex Codes */}
+                      <div className={`w-full rounded-[10px] px-2.5 py-1.5 flex items-center justify-between text-[10px] font-mono font-semibold border border-[var(--app-border-color)] ${
+                        isLight ? 'bg-black/[0.03] text-slate-700' : 'bg-white/[0.04] text-slate-300'
                       }`}>
                         {palette.colors.map((hex, idx) => (
-                          <span key={idx}>{hex.replace('#', '')}</span>
+                          <span key={idx} className="inline-flex items-center gap-1.5">
+                            <span
+                              className="w-2.5 h-2.5 rounded-full border border-black/15 shrink-0"
+                              style={{ backgroundColor: hex }}
+                            />
+                            {hex.replace('#', '').toUpperCase()}
+                          </span>
                         ))}
                       </div>
-
-                      {/* Blended Gradient Capsule Bar */}
-                      <div
-                        className={`w-full h-3.5 sm:h-4 rounded-full shadow-inner ${
-                          isLight ? 'border border-black/5 shadow-sm' : 'border border-white/15'
-                        }`}
-                        style={{ background: palette.gradient }}
-                      />
                     </button>
                   );
                 })}
               </div>
 
-              {/* LIVE PREVIEW BANNER */}
-              <div className={`mt-4 p-4 rounded-2xl border space-y-3 ${
-                isLight
-                  ? 'bg-slate-50 border-slate-200 shadow-sm'
-                  : 'bg-[#0B1120] border-slate-800/80'
-              }`}>
-                <div className="flex items-center justify-between">
+              {/* LIVE PREVIEW BANNER (60-30-10) */}
+              <div className="mt-4 p-3.5 rounded-[20px] border border-[var(--app-border-color)] bg-[var(--app-bg-color)] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className={`text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 ${isLight ? 'text-slate-700' : 'text-slate-300'}`}>
-                    <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-                    Pré-visualização do tema selecionado
+                    <Sparkles className="w-3.5 h-3.5 text-[var(--brand-accent-text)]" strokeWidth={2.25} />
+                    Proporção 60 · 30 · 10 ativa
                   </span>
-                  <span className={`text-[11px] font-mono ${isLight ? 'text-slate-500' : 'text-slate-400'}`}>
-                    Cor principal: <strong className={isLight ? 'text-slate-900' : 'text-white'}>{primaryColor.toUpperCase()}</strong>
+                  <span className={`text-[11px] font-mono ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
+                    Destaque (10%): <strong className={isLight ? 'text-slate-900' : 'text-white'}>{primaryColor.toUpperCase()}</strong>
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    className="brand-button-primary px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-transform hover:scale-102"
-                  >
-                    <Check className="w-4 h-4" />
-                    Ação Principal (Cor 1 & 2)
-                  </button>
-                  <button
-                    type="button"
-                    className="brand-button-soft px-3.5 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5"
-                  >
-                    Sub-ação (Cor 3)
-                  </button>
-                  <span
-                    className="px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 border"
-                    style={{
-                      backgroundColor: isLight ? 'color-mix(in srgb, var(--brand-accent) 12%, #fff)' : 'color-mix(in srgb, var(--brand-highlight, #fff) 18%, transparent)',
-                      color: isLight ? 'color-mix(in srgb, var(--brand-accent) 80%, #0f172a)' : 'var(--brand-highlight, #fff)',
-                      borderColor: isLight ? 'color-mix(in srgb, var(--brand-accent) 26%, #cbd5e1)' : 'color-mix(in srgb, var(--brand-highlight, #fff) 35%, transparent)',
-                    }}
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Tag Suave (Cor 4)
+                <div className="flex flex-wrap items-center gap-2.5 pt-0.5">
+                  <span className="px-3 py-2 rounded-[10px] text-xs font-semibold border border-[var(--app-border-color)] bg-[var(--app-surface-color)] text-[var(--app-text-primary)]">
+                    60% Fundo calmo
                   </span>
-                  <span className="brand-gradient-text text-sm font-black tracking-tight ml-auto">
-                    Gradiente das 4 Cores ✨
+                  <span className="px-3 py-2 rounded-[10px] text-xs font-semibold bg-[var(--app-support-surface)] text-[var(--app-support-ink)]">
+                    30% Suporte
+                  </span>
+                  <span
+                    className="brand-button-primary px-4 py-2 rounded-[10px] text-xs font-bold inline-flex items-center gap-2 select-none"
+                  >
+                    <Check className="w-4 h-4" strokeWidth={2.5} />
+                    10% Ação principal
                   </span>
                 </div>
               </div>
 
-              {/* CORES CLÁSSICAS & PERSONALIZADA */}
-              <div className={`pt-4 border-t ${isLight ? 'border-slate-200' : 'border-slate-800/60'} space-y-3`}>
-                <div className="flex items-center justify-between">
-                  <h5 className={`text-xs font-bold uppercase tracking-wider ${isLight ? 'text-slate-700' : 'text-slate-400'}`}>Cores Clássicas ou Personalizada</h5>
-                  <span className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-500'}`}>Prefere um tom sólido específico?</span>
+              {/* CORES CLÁSSICAS & PERSONALIZADA (10% ACCENT) */}
+              <div className="pt-4 border-t border-[var(--app-border-color)] space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h5 className={`text-xs font-bold uppercase tracking-wider ${isLight ? 'text-slate-700' : 'text-slate-400'}`}>Cor personalizada nos 10% de destaque</h5>
+                  <span className={`text-[11px] ${isLight ? 'text-slate-500' : 'text-slate-500'}`}>Mantém 60% fundo calmo e 30% suporte</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-3" role="radiogroup" aria-label="Cores sólidas">
                   {[
+                    { name: 'Âmbar', value: '#FFB020' },
                     { name: 'Azul', value: '#2296F3' },
-                    { name: 'Amarelo', value: '#FFD21F' },
-                    { name: 'Rosa', value: '#F91882' },
+                    { name: 'Coral', value: '#FF6B5A' },
+                    { name: 'Menta', value: '#5EF0B8' },
                     { name: 'Roxo', value: '#7255F6' },
                     { name: 'Laranja', value: '#FF7A00' },
                     { name: 'Verde', value: '#10B981' },
                   ].map(({ name, value }) => {
-                    const active = primaryColor.toLowerCase() === value.toLowerCase() && (!themePalette || themePalette === 'custom');
+                    const active = primaryColor.toLowerCase() === value.toLowerCase() && themePalette === 'custom';
                     return (
                       <button
                         key={value}
                         type="button"
+                        role="radio"
                         title={name}
                         aria-label={`Usar ${name} nos botões principais`}
-                        aria-pressed={active}
+                        aria-checked={active}
                         onClick={() => {
                           setPrimaryColor(value);
                           setThemePalette('custom');
                           applyAppTheme(appThemeMode, value, 'custom');
                         }}
-                        className={`flex h-10 w-10 items-center justify-center rounded-full border-4 transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-white/70 ${
+                        className={`flex h-10 w-10 items-center justify-center rounded-full border-4 transition-transform hover:scale-105 focus:outline-none ${
                           active
-                            ? isLight ? 'border-slate-800 scale-105 shadow-lg' : 'border-white scale-105 shadow-lg'
+                            ? isLight ? 'border-slate-800 scale-105 shadow-md' : 'border-white scale-105 shadow-md'
                             : 'border-transparent'
                         }`}
                         style={{ backgroundColor: value }}
                       >
-                        {active && <Check className="w-5 h-5" style={{ color: getReadableTextColor(value) }} />}
+                        {active && <span className="h-3 w-3 rounded-full" style={{ backgroundColor: getReadableTextColor(value) }} />}
                       </button>
                     );
                   })}
 
                   {/* Custom Hex Input */}
-                  <div className={`flex items-center gap-2 pl-2 border-l ${isLight ? 'border-slate-200' : 'border-slate-800'}`}>
+                  <div className="flex items-center gap-2 pl-2 border-l border-[var(--app-border-color)]">
                     <label htmlFor="custom-color-picker" className={`text-xs font-mono ${isLight ? 'text-slate-600' : 'text-slate-400'}`}>
                       Hex:
                     </label>
                     <input
                       id="custom-color-picker"
                       type="color"
-                      value={primaryColor.startsWith('#') && primaryColor.length === 7 ? primaryColor : '#10b981'}
+                      value={primaryColor.startsWith('#') && primaryColor.length === 7 ? primaryColor : '#FFB020'}
                       onChange={(e) => {
                         setPrimaryColor(e.target.value);
                         setThemePalette('custom');
                         applyAppTheme(appThemeMode, e.target.value, 'custom');
                       }}
-                      className={`w-9 h-9 rounded-xl border bg-transparent cursor-pointer ${isLight ? 'border-slate-300' : 'border-slate-700'}`}
+                      className="w-9 h-9 rounded-xl border border-[var(--app-border-color)] bg-transparent cursor-pointer"
                       title="Escolher cor personalizada"
                     />
                     <input
@@ -926,12 +1024,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           applyAppTheme(appThemeMode, val, 'custom');
                         }
                       }}
-                      placeholder="#10B981"
+                      placeholder="#FFB020"
                       maxLength={7}
                       className={`w-24 border rounded-xl px-2.5 py-1.5 text-xs font-mono uppercase focus:outline-none ${
                         isLight
-                          ? 'bg-white border-slate-300 text-slate-900 focus:border-cyan-600'
-                          : 'bg-[#0B1120] border-slate-800 text-white focus:border-cyan-400'
+                          ? 'bg-white border-[var(--app-border-color)] text-slate-900 focus:border-[var(--brand-color)]'
+                          : 'bg-[var(--app-surface-dark)] border-[var(--app-border-color)] text-white focus:border-[var(--brand-color)]'
                       }`}
                     />
                   </div>
@@ -951,10 +1049,51 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
           {section === 'general' && (
           <>
+          <div>
+            <span className="block text-xs font-semibold text-slate-300 mb-2">Tipo de Estabelecimento</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Tipo de estabelecimento">
+              {BUSINESS_TYPE_OPTIONS.map((option) => {
+                const selected = businessType === option.id;
+                const Icon = option.id === 'salon' ? Sparkles : Scissors;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => {
+                      const nextType = option.id;
+                      setBusinessType(nextType);
+                      const nextDefaultReward = getBusinessTerminology(nextType).loyaltyExample;
+                      const prevDefaultReward = getBusinessTerminology(businessType).loyaltyExample;
+                      if (!loyaltyRewardDescription.trim() || loyaltyRewardDescription.trim() === prevDefaultReward) {
+                        setLoyaltyRewardDescription(nextDefaultReward);
+                      }
+                    }}
+                    className={`text-left rounded-[14px] border p-3.5 transition-all ${
+                      selected
+                        ? 'border-emerald-400 bg-emerald-500/10 text-white'
+                        : 'border-slate-800 bg-[#0B1120] text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 text-xs font-bold">
+                      <Icon className={`w-4 h-4 ${selected ? 'text-emerald-400' : 'text-slate-400'}`} strokeWidth={2.25} />
+                      {option.label}
+                    </span>
+                    <span className="mt-1 block text-[11px] text-slate-400">{option.description}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1.5">
+              Adapta automaticamente os textos do painel, da página do cliente e a categoria no diretório público.
+            </p>
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="settings-field-1" className="block text-xs font-semibold text-slate-300 mb-1.5">Nome da Barbearia *</label>
-              <input id="settings-field-1" type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+              <label htmlFor="settings-field-1" className="block text-xs font-semibold text-slate-300 mb-1.5">Nome {term.prepositionDaDo} *</label>
+              <input id="settings-field-1" type="text" required value={name} onChange={(e) => setName(e.target.value)} placeholder={term.namePlaceholder} className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
             </div>
             <div>
               <label htmlFor="settings-field-2" className="block text-xs font-semibold text-slate-300 mb-1.5">Nome do Responsável</label>
@@ -963,19 +1102,25 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
 
           <div>
-            <label htmlFor="settings-field-3" className="block text-xs font-semibold text-slate-300 mb-1.5">Link / Slug da Barbearia</label>
+            <label htmlFor="settings-field-3" className="block text-xs font-semibold text-slate-300 mb-1.5">Link / Slug {term.prepositionDaDo}</label>
             <input id="settings-field-3" type="text" required value={slug} onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))} className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-emerald-400 focus:border-emerald-500 focus:outline-none font-mono" />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="settings-field-4" className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5"><Phone className="w-3.5 h-3.5 text-emerald-400" /> WhatsApp da Barbearia *</label>
+              <label htmlFor="settings-field-4" className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5"><Phone className="w-3.5 h-3.5 text-emerald-400" /> WhatsApp {term.prepositionDaDo} *</label>
               <input id="settings-field-4" type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="(84) 99999-0000" className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
             </div>
             <div>
               <label htmlFor="settings-field-5" className="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5 text-emerald-400" /> Endereço Físico</label>
               <input id="settings-field-5" type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Rua Central, 120 - Centro" className="w-full bg-[#0B1120] border border-slate-800 rounded-xl px-4 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none" />
             </div>
+          </div>
+          <div className="rounded-2xl border border-slate-800 bg-[#0B1120] p-4">
+            <label htmlFor="settings-infinitepay-handle" className="block text-xs font-bold text-slate-200">InfinitePay · InfiniteTag</label>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-400">Opcional. Habilite o Checkout Integrado na InfinitePay e informe sua tag sem o $. O cliente poderá pagar os produtos na página pública.</p>
+            <input id="settings-infinitepay-handle" value={infinitePayHandle} onChange={event => setInfinitePayHandle(event.target.value.replace(/^\$/, '').replace(/\s/g, ''))} placeholder="sua-infinite-tag" autoComplete="off" className="mt-3 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white focus:border-emerald-500 focus:outline-none" />
+            <a href="https://www.infinitepay.io/checkout-documentacao" target="_blank" rel="noreferrer" className="mt-2 inline-block text-[11px] font-semibold text-cyan-300 underline">Ver documentação do Checkout Integrado</a>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_120px_minmax(0,1fr)] gap-4">
             <div>
@@ -997,7 +1142,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <span className="block text-sm font-bold text-emerald-100">Exibir no diretório público do AgendAI</span>
                 <FeatureState active={directoryVisible && directoryHasRequiredLocation} pendingLabel={directoryVisible && !directoryHasRequiredLocation ? 'Informe cidade e UF' : undefined} />
               </div>
-              <span className="mt-1 block text-xs leading-relaxed text-slate-400">Clientes poderão encontrar o nome, cidade, bairro, endereço e logo da barbearia e abrir sua página de agendamento. Preencha cidade e UF para ativar.</span>
+              <span className="mt-1 block text-xs leading-relaxed text-slate-400">Clientes poderão encontrar o nome, cidade, bairro, endereço e logo {term.prepositionDaDo} e abrir sua página de agendamento. Preencha cidade e UF para ativar.</span>
             </div>
             <SettingsToggle
               checked={directoryVisible}
@@ -1008,7 +1153,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
           </div>
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-800 bg-[#0B1120] px-4 py-3">
-            <button type="button" onClick={saveDirectoryLocation} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-3 text-xs font-bold text-cyan-100 transition hover:bg-cyan-400/20"><LocateFixed className="h-4 w-4" /> Usar localização atual</button>
+            <button type="button" onClick={saveDirectoryLocation} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-3 text-xs font-bold text-[var(--app-text-primary)] transition hover:bg-cyan-400/20"><LocateFixed className="h-4 w-4" strokeWidth={2.25} /> Usar localização atual</button>
             <span className="text-xs text-slate-400">{directoryLocationMessage || (Number.isFinite(directoryLatitude) && Number.isFinite(directoryLongitude) ? 'Localização já configurada para busca por proximidade.' : 'Necessária para aparecer nos resultados próximos ao cliente.')}</span>
           </div>
           {directoryVisible && (!city.trim() || !BRAZIL_STATES.includes(state.toUpperCase())) && <p className="text-xs text-amber-300">Para publicar no diretório, informe a cidade e selecione uma UF válida.</p>}
@@ -1158,6 +1303,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         <button
                           key={num}
                           type="button"
+                          aria-pressed={loyaltyTargetStamps === num}
                           onClick={() => setLoyaltyTargetStamps(num)}
                           className={`flex-1 py-2 rounded-xl text-xs font-bold border transition-all ${
                             loyaltyTargetStamps === num
@@ -1165,7 +1311,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                               : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
                           }`}
                         >
-                          {num} cortes
+                          {num} {term.isSalon ? 'atendimentos' : 'cortes'}
                         </button>
                       ))}
                     </div>
@@ -1180,7 +1326,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       type="text"
                       value={loyaltyRewardDescription}
                       onChange={(e) => setLoyaltyRewardDescription(e.target.value)}
-                      placeholder="Ex: 1 Corte Grátis ou Barba Grátis"
+                      placeholder={term.isSalon ? 'Ex: 1 Serviço Grátis ou Hidratação Grátis' : 'Ex: 1 Corte Grátis ou Barba Grátis'}
                       className="w-full bg-slate-900 border border-slate-700/70 rounded-xl px-4 py-2.5 text-xs text-white focus:border-emerald-500 focus:outline-none"
                     />
                     <p className="text-[10px] text-slate-500 mt-1">Exibido nos cartões dos clientes e na página pública de agendamento.</p>
@@ -1302,6 +1448,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </div>
               )}
 
+              {closureError && (
+                <p role="alert" className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-200">
+                  {closureError}
+                </p>
+              )}
+
               <button type="button" onClick={handleAddClosure} className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-black flex items-center justify-center gap-2 transition-colors">
                 <CalendarOff className="w-4 h-4" /> Fechar este período
               </button>
@@ -1327,7 +1479,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div className="settings-tv-panel bg-gradient-to-br from-cyan-950/30 to-[#0B1120] p-4 sm:p-5 rounded-2xl border border-cyan-400/20 space-y-4">
+          <div className="settings-tv-panel bg-[var(--app-surface-color)] p-4 sm:p-5 rounded-[24px] border border-[var(--app-border-color)] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 rounded-xl bg-cyan-400/10 border border-cyan-400/20 flex items-center justify-center shrink-0"><Tv2 className="w-5 h-5 text-cyan-300" /></div>
@@ -1336,8 +1488,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   <p className="text-[11px] text-slate-400 mt-1">Abra um link exclusivo na Smart TV, TV Box ou computador da recepção. O painel mostra somente dados próprios para exibição pública.</p>
                 </div>
               </div>
-              <SettingsToggle checked={tvEnabled} onClick={() => setTvEnabled((value) => !value)} label="modo TV" />
+              {tvAccessEnabled ? (
+                <SettingsToggle checked={tvEnabled} onClick={() => setTvEnabled((value) => !value)} label="modo TV" />
+              ) : (
+                <a href="https://wa.me/5584981937580?text=Ol%C3%A1!%20Quero%20ativar%20o%20AgendAI%20TV%20por%20R%24%2035%2C00." target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-[12px] border border-amber-600/35 bg-amber-500/15 px-3 text-xs font-black text-amber-900 hover:bg-amber-500/20 dark:border-amber-300/30 dark:bg-amber-300/10 dark:text-amber-200 transition-colors">Ativar por R$ 35,00</a>
+              )}
             </div>
+
+            {!tvAccessEnabled && (
+              <div className="rounded-[12px] border border-amber-600/30 bg-amber-500/15 px-3 py-2.5 text-[11px] font-medium text-amber-900 dark:border-amber-300/20 dark:bg-amber-300/10 dark:text-amber-100">
+                Teste grátis encerrado. Recurso pago: R$ 35,00. Solicite a ativação pelo WhatsApp do administrador.
+              </div>
+            )}
+            {tvTrialActive && !tvPaidEnabled && <div className="rounded-[12px] border border-emerald-600/30 bg-emerald-500/10 px-3 py-2.5 text-[11px] font-medium text-emerald-900 dark:border-emerald-300/20 dark:bg-emerald-300/10 dark:text-emerald-100">Teste grátis ativo até {new Date(tvTrialEndsAt).toLocaleDateString('pt-BR')}.</div>}
 
             <div className="rounded-2xl border border-slate-700/70 bg-slate-950/45 p-4 space-y-4">
               <div className="flex items-start gap-3">
@@ -1514,20 +1677,32 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-2">
-            {savedSuccess ? <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1"><Check className="w-4 h-4" /> Salvo com sucesso!</span> : <div />}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+            <span className="text-xs text-slate-400">
+              {autoSaveError
+                ? <span className="text-amber-300 font-semibold">{autoSaveError}</span>
+                : savedSuccess
+                  ? <span className="text-emerald-400 font-semibold inline-flex items-center gap-1"><Check className="w-4 h-4" /> Tudo salvo automaticamente</span>
+                  : 'As alterações válidas são salvas automaticamente.'}
+            </span>
             <button type="submit" className="px-6 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-lg shadow-emerald-500/10 active:scale-98">
-              Salvar Perfil e Horários
+              Salvar e sincronizar agora
             </button>
           </div>
           </>
           )}
 
           {section === 'appearance' && (
-            <div className="flex items-center justify-between gap-3 pt-2">
-              {savedSuccess ? <span className="text-xs text-emerald-400 font-semibold flex items-center gap-1"><Check className="w-4 h-4" /> Salvo com sucesso!</span> : <div />}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+              <span className="text-xs text-slate-400">
+                {autoSaveError
+                  ? <span className="text-amber-300 font-semibold">{autoSaveError}</span>
+                  : savedSuccess
+                    ? <span className="text-emerald-400 font-semibold inline-flex items-center gap-1"><Check className="w-4 h-4" /> Aparência salva automaticamente</span>
+                    : 'As alterações de aparência são aplicadas automaticamente.'}
+              </span>
               <button type="submit" className="px-6 py-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-lg shadow-emerald-500/10 active:scale-98">
-                Salvar Aparência
+                Salvar Aparência agora
               </button>
             </div>
           )}
@@ -1537,7 +1712,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* LINK DO CLIENTE E LOGIN NO CELULAR */}
       {section === 'general' && (
       <>
-      <div className="settings-links-panel bg-gradient-to-br from-emerald-950/60 to-slate-900 border-2 border-emerald-500/40 p-5 sm:p-6 rounded-3xl space-y-4 shadow-xl">
+      <div className="settings-links-panel bg-[var(--app-surface-color)] border border-[var(--app-border-color)] p-5 sm:p-6 rounded-[24px] space-y-4">
         <div className="flex items-center gap-2"><Smartphone className="w-5 h-5 text-emerald-400" /><h3 className="text-sm font-bold text-white">Celular e Link do Cliente</h3></div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button type="button" onClick={handleCopyMobileLink} className="py-3 px-4 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-2xl text-xs font-bold flex items-center justify-center gap-2">
@@ -1589,7 +1764,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="bg-[#121B2E] p-5 sm:p-6 rounded-3xl border border-slate-800/80 space-y-4">
         <h3 className="text-sm font-bold text-white flex items-center gap-2"><Sparkles className="w-4 h-4 text-emerald-400" /> Ambiente de Demonstração e Reset</h3>
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-1">
-          <div><p className="text-xs font-medium text-slate-300">Carregar Dados de Exemplo</p><p className="text-[11px] text-slate-500 mt-0.5">Preenche serviços, barbeiros e agendamentos fictícios.</p></div>
+          <div><p className="text-xs font-medium text-slate-300">Carregar Dados de Exemplo</p><p className="text-[11px] text-slate-500 mt-0.5">Preenche serviços, {term.professionalPluralLower} e agendamentos fictícios.</p></div>
           <button type="button" onClick={async () => { if (await appConfirm('Carregar dados de demonstração irá substituir os dados atuais. Deseja continuar?')) onLoadDemo({ org: INITIAL_ORG, services: INITIAL_SERVICES, barbers: INITIAL_BARBERS, appointments: INITIAL_APPOINTMENTS }); }} className="px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-emerald-400 rounded-xl text-xs font-semibold border border-slate-700/60">Carregar Demonstração</button>
         </div>
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-3 border-t border-slate-800/60">

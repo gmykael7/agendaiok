@@ -27,6 +27,7 @@ import { BrandLogo } from '../common/BrandLogo';
 import { AgencyCredit } from '../common/AgencyCredit';
 import { getClientBookingUrl } from '../../config/urls';
 import { useDialog } from '../../hooks/useDialog';
+import { getBusinessTerminology } from '../../utils/businessType';
 
 interface SidebarProps {
   currentTab: TabType;
@@ -48,6 +49,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   permissions,
 }) => {
   const drawerRef = useDialog(isSidebarOpen, () => setIsSidebarOpen(false));
+  const term = getBusinessTerminology(org);
   const publicPageUrl = org ? getClientBookingUrl(org.slug) : '';
   const publicPageLabel = publicPageUrl.replace(/^https?:\/\//, '');
 
@@ -81,22 +83,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
         aria-modal={isSidebarOpen ? true : undefined}
         aria-label="Menu principal"
         tabIndex={-1}
-        className={`app-sidebar fixed inset-y-0 left-0 z-50 w-72 min-h-0 shrink-0 overflow-hidden bg-[#08101f] border-r border-slate-800/80 flex flex-col justify-between transform transition-transform duration-300 ease-in-out shadow-2xl ${
+        className={`app-sidebar fixed inset-y-0 left-0 z-50 w-72 min-h-0 shrink-0 overflow-hidden bg-[var(--app-surface-color)] border-r border-[var(--app-border-color)] flex flex-col justify-between transform transition-transform duration-300 ease-in-out ${
           isSidebarOpen ? 'translate-x-0 visible' : '-translate-x-full invisible pointer-events-none'
         }`}
       >
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-          <div className="p-5 border-b border-slate-800/60 flex items-center justify-between bg-gradient-to-r from-cyan-400/5 to-blue-500/5">
+          <div className="support-surface-block px-5 pb-5 pt-[max(1.25rem,env(safe-area-inset-top,0px))] border-b border-white/10 flex items-center justify-between bg-[var(--app-support-surface)] text-[var(--app-support-ink)]">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-10 h-10 rounded-full bg-white/95 border border-cyan-400/20 flex items-center justify-center shadow-lg shadow-cyan-500/10 overflow-hidden p-1 shrink-0">
+              <div className="w-10 h-10 rounded-full bg-white border border-white/20 flex items-center justify-center overflow-hidden p-1 shrink-0">
                 <BrandLogo variant="mark" className="w-full h-full" />
               </div>
               <div className="min-w-0">
-                <h1 className="text-lg font-black tracking-tight brand-gradient-text leading-none">AgendAI</h1>
-                <p className="text-[11px] text-cyan-300 font-medium mt-1">Gestão de Barbearia</p>
+                <h1 className="text-lg font-black tracking-tight text-[var(--app-support-ink)] leading-none">AgendAI</h1>
+                <p className="text-[11px] text-[var(--app-support-ink)] opacity-75 font-medium mt-1">Gestão de {term.businessShortLabel}</p>
               </div>
             </div>
-            <button onClick={() => setIsSidebarOpen(false)} className="md:hidden text-slate-400 hover:text-white p-1 rounded-lg min-w-[44px] min-h-[44px] inline-flex items-center justify-center" aria-label="Fechar menu">
+            <button onClick={() => setIsSidebarOpen(false)} className="md:hidden text-[var(--app-support-ink)] opacity-80 hover:opacity-100 p-1 rounded-lg min-w-[44px] min-h-[44px] inline-flex items-center justify-center" aria-label="Fechar menu">
               <X className="w-5 h-5" />
             </button>
           </div>
@@ -106,20 +108,20 @@ export const Sidebar: React.FC<SidebarProps> = ({
               href={publicPageUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-3 mx-3 my-3 rounded-2xl brand-panel flex items-center justify-between gap-2 transition-transform hover:-translate-y-0.5"
+              className="px-3.5 py-3 mx-3 my-3 rounded-[16px] border border-[var(--app-border-color)] bg-[var(--app-support-soft)] flex items-center justify-between gap-2 transition-transform hover:-translate-y-0.5"
               title={`Abrir página pública: ${publicPageLabel}`}
               aria-label={`Abrir página pública de ${org.name}`}
             >
               <div className="flex items-center gap-2.5 overflow-hidden">
-                <div className="w-8 h-8 rounded-xl bg-cyan-400/10 border border-cyan-400/20 flex items-center justify-center shrink-0">
-                  <Building2 className="w-4 h-4 text-emerald-400" />
+                <div className="support-surface-block w-8 h-8 rounded-[10px] bg-[var(--app-support-surface)] text-[var(--app-support-ink)] flex items-center justify-center shrink-0">
+                  <Building2 className="w-4 h-4" strokeWidth={2} />
                 </div>
                 <div className="truncate">
-                  <p className="text-xs font-semibold text-white truncate">{org.name}</p>
-                  <p className="text-[10px] text-slate-400 truncate font-mono">{publicPageLabel}</p>
+                  <p className="text-xs font-semibold text-[var(--app-text-primary)] truncate">{org.name}</p>
+                  <p className="text-[10px] text-[var(--app-text-muted)] truncate font-mono">{publicPageLabel}</p>
                 </div>
               </div>
-              <ArrowUpRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--app-text-muted)] shrink-0" />
             </a>
           )}
 
@@ -136,14 +138,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     setIsSidebarOpen(false);
                   }}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`app-sidebar-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-2xl text-xs font-medium transition-all ${
+                  className={`app-sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-[14px] text-xs font-medium transition-all ${
                     isActive
-                      ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-semibold shadow-sm shadow-emerald-500/10'
-                      : 'text-slate-400 hover:bg-slate-900 hover:text-slate-200'
+                      ? 'bg-[var(--brand-accent-soft)] text-[var(--app-text-primary)] border border-[var(--brand-color)] font-semibold'
+                      : 'text-[var(--app-text-muted)] hover:bg-[var(--app-support-soft)] hover:text-[var(--app-text-primary)]'
                   }`}
                 >
-                  <span className={`w-8 h-8 rounded-xl flex items-center justify-center ${isActive ? 'bg-cyan-400/10 border border-cyan-400/20' : 'bg-slate-900/70 border border-slate-800/70'}`}>
-                    <Icon active={isActive} className={`w-[18px] h-[18px] ${isActive ? 'text-emerald-400' : 'text-slate-400'}`} />
+                  <span className={`w-8 h-8 rounded-[10px] flex items-center justify-center ${isActive ? 'bg-[var(--brand-color)] text-[var(--brand-contrast-color)]' : 'bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] text-[var(--app-text-muted)]'}`}>
+                    <Icon active={isActive} className="w-[18px] h-[18px]" />
                   </span>
                   {item.label}
                 </button>
@@ -152,38 +154,52 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </nav>
         </div>
 
-        <div className="shrink-0 p-4 border-t border-slate-800/80 space-y-3">
+        <div className="shrink-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] border-t border-[var(--app-border-color)] space-y-2.5">
           <button
+            type="button"
             onClick={() => {
-              if ('beforeinstallprompt' in window) {
-                // Notifica o evento caso exista
-                window.dispatchEvent(new CustomEvent('agendai-request-install'));
-              } else {
-                alert('Para instalar no Android:\n1. Toque nos 3 pontinhos do Chrome (canto superior direito)\n2. Selecione "Instalar aplicativo" ou "Adicionar à tela inicial"');
-              }
-            }}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 hover:bg-emerald-500/20 active:scale-98 transition-all"
-          >
-            <span className="flex items-center gap-2">
-              <Download className="w-4 h-4 text-emerald-400" />
-              Instalar App no Celular
-            </span>
-            <span className="text-[10px] bg-emerald-500/20 px-1.5 py-0.5 rounded text-emerald-300 font-mono">PWA</span>
-          </button>
-
-          <button
-            onClick={() => {
-              setCurrentTab('booking');
+              window.dispatchEvent(new CustomEvent('agendai-request-install'));
               setIsSidebarOpen(false);
             }}
-            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-xs font-medium brand-button-soft hover:bg-cyan-400/15 transition-all"
+            className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-[14px] text-xs font-semibold bg-[var(--app-support-soft)] text-[var(--app-text-primary)] border border-[var(--app-border-color)] hover:brightness-95 active:scale-[0.98] transition-all"
           >
             <span className="flex items-center gap-2">
-              <Smartphone className="w-4 h-4" />
-              Página do Cliente
+              <Download className="w-4 h-4 text-[var(--brand-accent-text)]" strokeWidth={2.25} />
+              Instalar App no Celular
             </span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
+            <span className="support-surface-block text-[10px] bg-[var(--app-support-surface)] px-1.5 py-0.5 rounded text-[var(--app-support-ink)] font-mono">PWA</span>
           </button>
+
+          {publicPageUrl ? (
+            <a
+              href={publicPageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setIsSidebarOpen(false)}
+              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-[14px] text-xs font-bold bg-[var(--brand-color)] text-[var(--brand-contrast-color)] hover:brightness-105 transition-all"
+            >
+              <span className="flex items-center gap-2">
+                <Smartphone className="w-4 h-4" strokeWidth={2.5} />
+                Página do Cliente
+              </span>
+              <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2.5} />
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setCurrentTab('booking');
+                setIsSidebarOpen(false);
+              }}
+              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-[14px] text-xs font-bold bg-[var(--brand-color)] text-[var(--brand-contrast-color)] hover:brightness-105 transition-all"
+            >
+              <span className="flex items-center gap-2">
+                <Smartphone className="w-4 h-4" strokeWidth={2.5} />
+                Página do Cliente
+              </span>
+              <ArrowUpRight className="w-3.5 h-3.5" strokeWidth={2.5} />
+            </button>
+          )}
 
           <button
             onClick={async () => {
@@ -191,9 +207,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onLogout();
               }
             }}
-            className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-rose-400 hover:bg-rose-950/20 transition-all"
+            className="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-[14px] text-xs font-medium text-[var(--app-text-muted)] hover:text-rose-500 hover:bg-rose-500/10 transition-all"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="w-4 h-4" strokeWidth={2} />
             Sair do Sistema
           </button>
 

@@ -1,4 +1,5 @@
 export type StaffRole = 'owner' | 'admin' | 'barber';
+export type BusinessType = 'barbershop' | 'salon';
 
 export interface StaffPermissions {
   dashboard: boolean;
@@ -85,6 +86,8 @@ export interface ProductSale {
   created_at: string;
   completed_at?: string;
   canceled_at?: string;
+  payment_url?: string;
+  payment_provider?: 'infinitepay';
 }
 
 export interface CommandServiceItem {
@@ -240,6 +243,7 @@ export interface Client {
   subscription_started_at?: string;
   subscription_cycle_start?: string;
   subscription_services_used?: number;
+  fixed_client?: boolean;
   archived?: boolean;
   archived_at?: string;
 }
@@ -350,6 +354,7 @@ export interface Organization {
   whatsapp_connection?: WhatsAppConnection;
   id: string;
   name: string;
+  business_type?: BusinessType;
   owner_name?: string;
   email?: string;
   password?: string;
@@ -357,6 +362,7 @@ export interface Organization {
   phone: string;
   pix_key?: string;
   pix_holder?: string;
+  infinitepay_handle?: string;
   address?: string;
   city?: string;
   state?: string;
@@ -394,6 +400,9 @@ export interface Organization {
   recurring_whatsapp_notify_client?: boolean;
   recurring_whatsapp_notify_barber?: boolean;
   tv_enabled?: boolean;
+  /** Recurso TV liberado manualmente pelo administrador após pagamento. */
+  tv_paid_enabled?: boolean;
+  tv_trial_ends_at?: string;
   tv_youtube_url?: string;
   tv_media_type?: 'youtube' | 'spotify' | 'apple_music' | 'audio' | 'institutional';
   tv_media_url?: string;

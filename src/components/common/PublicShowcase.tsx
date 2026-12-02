@@ -20,7 +20,7 @@ export interface PublicShowcaseProps {
 export const socialMetadata: Array<{
   key: SocialLinkKey;
   label: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number | string }>;
 }> = [
   { key: 'instagram', label: 'Instagram', icon: Instagram },
   { key: 'facebook', label: 'Facebook', icon: Facebook },
@@ -77,6 +77,17 @@ export const PublicShowcase: React.FC<PublicShowcaseProps> = ({ org, hideSocial 
           role="region"
           aria-roledescription="carrossel"
           aria-label={`Fotos de ${org.name}`}
+          tabIndex={visibleGallery.length > 1 ? 0 : undefined}
+          onKeyDown={(event) => {
+            if (visibleGallery.length < 2) return;
+            if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              showPrevious();
+            } else if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              showNext();
+            }
+          }}
           onMouseEnter={() => setPaused(true)}
           onMouseLeave={() => setPaused(false)}
           onFocusCapture={() => setPaused(true)}
@@ -119,7 +130,7 @@ export const PublicShowcase: React.FC<PublicShowcaseProps> = ({ org, hideSocial 
               <button type="button" onClick={showNext} aria-label="Próxima foto" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full border border-white/20 bg-black/55 p-2 text-white backdrop-blur hover:bg-black/75 focus:outline-none focus:ring-2 focus:ring-emerald-400 min-w-[44px] min-h-[44px] inline-flex items-center justify-center">
                 <ChevronRight className="h-5 w-5" />
               </button>
-              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5" aria-label="Escolher foto">
+              <div className="absolute bottom-2 left-1/2 flex -translate-x-1/2 items-center gap-0.5" aria-label="Escolher foto">
                 {visibleGallery.map((image, index) => (
                   <button
                     key={image.id}
@@ -127,8 +138,10 @@ export const PublicShowcase: React.FC<PublicShowcaseProps> = ({ org, hideSocial 
                     aria-label={`Mostrar foto ${index + 1}`}
                     aria-current={index === activeIndex ? 'true' : undefined}
                     onClick={() => setActiveIndex(index)}
-                    className={`booking-showcase-dot h-2 rounded-full border border-white/40 p-0 transition-all ${index === activeIndex ? 'w-6 bg-white' : 'w-2 bg-white/45 hover:bg-white/75'}`}
-                  />
+                    className="inline-flex min-h-[36px] min-w-[28px] items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+                  >
+                    <span className={`booking-showcase-dot block h-2 rounded-full border border-white/40 transition-all ${index === activeIndex ? 'w-6 bg-white' : 'w-2 bg-white/45 hover:bg-white/75'}`} />
+                  </button>
                 ))}
               </div>
             </>
