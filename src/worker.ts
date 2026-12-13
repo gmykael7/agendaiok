@@ -3180,6 +3180,11 @@ export default {
         headers.set('Expires', '0');
         return new Response(assetResponse.body, { status: assetResponse.status, statusText: assetResponse.statusText, headers });
       }
+      if (url.pathname.startsWith('/assets/')) {
+        const headers = new Headers(assetResponse.headers);
+        headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+        return new Response(assetResponse.body, { status: assetResponse.status, statusText: assetResponse.statusText, headers });
+      }
       return assetResponse;
     }
     return new Response('App carregado', { headers: { 'Content-Type': 'text/plain' } });
