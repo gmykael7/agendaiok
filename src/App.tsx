@@ -17,7 +17,6 @@ import {
 } from './types';
 import { Sidebar } from './components/layout/Sidebar';
 import { DesktopCapsuleNav } from './components/layout/DesktopCapsuleNav';
-import { BottomNav } from './components/layout/BottomNav';
 import { Header } from './components/layout/Header';
 import { MotionTabContent } from './components/common/MotionTabContent';
 import { PlatformNotices } from './components/common/PlatformNotices';
@@ -51,6 +50,7 @@ const LandingView = lazy(() => import('./views/LandingView').then(m => ({ defaul
 const DirectoryView = lazy(() => import('./views/DirectoryView').then(m => ({ default: m.DirectoryView })));
 const PrivacyPolicyView = lazy(() => import('./views/PrivacyPolicyView').then(m => ({ default: m.PrivacyPolicyView })));
 const TermsOfServiceView = lazy(() => import('./views/TermsOfServiceView').then(m => ({ default: m.TermsOfServiceView })));
+const BottomNav = lazy(() => import('./components/layout/BottomNav').then(m => ({ default: m.BottomNav })));
 import { 
   INITIAL_ORG, 
   INITIAL_SERVICES, 
@@ -2022,12 +2022,14 @@ export default function App() {
       </main>
 
       {/* BARRA DE NAVEGAÇÃO INFERIOR PARA SMARTPHONE (APP STYLE) */}
-      <BottomNav
-        currentTab={currentTab}
-        setCurrentTab={navigateToTab}
-        pendingCount={pendingAppointmentsCount}
-        permissions={currentUser?.permissions}
-      />
+      <Suspense fallback={null}>
+        <BottomNav
+          currentTab={currentTab}
+          setCurrentTab={navigateToTab}
+          pendingCount={pendingAppointmentsCount}
+          permissions={currentUser?.permissions}
+        />
+      </Suspense>
 
       <OwnerAssistant
         org={org}
