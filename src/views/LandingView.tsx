@@ -236,7 +236,23 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
         <figure className="relative mx-auto w-full max-w-[590px]">
           <div className="public-dark-surface relative overflow-hidden rounded-[28px] border border-[var(--public-border)] bg-[var(--public-header-bg)] text-[var(--public-support-ink)] p-3">
             <div className="relative overflow-hidden rounded-[16px]">
-              <img src="/images/barbershop-services.png" width={1536} height={1024} alt="Ambiente ilustrativo de atendimento para barbearia e salão de beleza" className="aspect-[4/3] w-full object-cover" decoding="async" />
+              <picture>
+                <source
+                  type="image/webp"
+                  srcSet="/images/barbershop-services-768.webp 768w, /images/barbershop-services.webp 1536w"
+                  sizes="(max-width: 639px) 100vw, (max-width: 1023px) 590px, 590px"
+                />
+                <img
+                  src="/images/barbershop-services.png"
+                  width={1536}
+                  height={1024}
+                  alt="Ambiente ilustrativo de atendimento para barbearia e salão de beleza"
+                  className="aspect-[4/3] w-full object-cover"
+                  decoding="async"
+                  loading="eager"
+                  fetchPriority="high"
+                />
+              </picture>
               <figcaption className="absolute right-3 top-3 rounded-full bg-black/70 px-3 py-1 text-[10px] text-white">Imagem ilustrativa</figcaption>
             </div>
             <div className="relative p-4 sm:p-5">
