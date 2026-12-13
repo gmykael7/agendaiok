@@ -97,6 +97,7 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7;
 const PBKDF2_ITERATIONS = 100_000;
 const VAPID_CONTACT = 'mailto:admin@agendai.app';
 const MAX_JSON_REQUEST_BYTES = 1_000_000;
+const EXTERNAL_FETCH_TIMEOUT_MS = 5_000;
 const shortId = (): string => crypto.randomUUID().replace(/-/g, '').slice(0, 8);
 
 const corsHeaders = {
@@ -1079,6 +1080,7 @@ const sendPushToSubscription = async (
           method: 'POST',
           headers: { ...baseHeaders, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream' },
           body,
+          signal: AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS),
         });
         if (response.status !== 400 && response.status !== 413 && response.status !== 401 && response.status !== 403) {
           // resposta aceita ou erro não relacionado ao corpo: segue o fluxo normal
@@ -1092,7 +1094,7 @@ const sendPushToSubscription = async (
       }
     }
     if (!response) {
-      response = await fetch(subscription.endpoint, { method: 'POST', headers: baseHeaders });
+      response = await fetch(subscription.endpoint, { method: 'POST', headers: baseHeaders, signal: AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS) });
     }
 
     if (response.status === 404 || response.status === 410) await dbDelete(env, keyName);
@@ -2927,6 +2929,7 @@ export default {
             transaction_nsu: transactionNsu,
             slug: invoiceSlug,
           }),
+          signal: AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS),
         });
         const checked: any = await verification.json().catch(() => ({}));
         const expectedAmount = Math.round(Number(sale.total || 0) * 100);
@@ -3026,6 +3029,7 @@ export default {
               redirect_url: returnUrl,
               webhook_url: `${siteOrigin}/api/infinitepay/webhook/${encodeURIComponent(orgSlug)}`,
             }),
+            signal: AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS),
           });
           const checkoutBody: any = await checkoutResponse.json().catch(() => ({}));
           const returnedUrl = String(checkoutBody.url || checkoutBody.checkout_url || checkoutBody.link || '').trim();
@@ -3445,6 +3449,7 @@ async function sendWhatsAppTextMessage(
         type: 'text',
         text: { preview_url: false, body: body },
       }),
+      signal: AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS),
     });
 
     if (!res.ok) {
