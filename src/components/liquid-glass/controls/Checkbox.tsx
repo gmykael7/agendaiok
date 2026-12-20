@@ -174,8 +174,8 @@ export function Checkbox({
         onPointerUp={() => (pressedRef.current = false)}
         onPointerLeave={() => (pressedRef.current = false)}
         onPointerCancel={() => (pressedRef.current = false)}
-        className={`relative shrink-0 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
-        style={{ width: box, height: box, borderRadius: shape === 'circle' ? box / 2 : box * 0.3 }}
+        className={`relative block shrink-0 cursor-pointer border-0 bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+        style={{ width: box, height: box, minWidth: box, minHeight: box, maxHeight: box, padding: 0, borderRadius: shape === 'circle' ? box / 2 : box * 0.3 }}
       >
         {name && on && <input type="hidden" name={name} value="on" />}
         {canvas}

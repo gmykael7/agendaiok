@@ -595,7 +595,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
           </p>
         </div>
 
-        <div className="flex flex-col min-[420px]:flex-row gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:justify-end">
           <input ref={importInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleImportClients} className="sr-only" aria-label="Importar clientes de uma planilha Excel ou CSV" />
           <GlassButton
             type="button"
@@ -604,7 +604,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             material="clear"
             tint={0.68}
             size="md"
-            className="!h-auto !min-h-10 !px-4 !py-2.5 bg-slate-800/60 hover:bg-slate-800 text-slate-200 border border-[rgb(255_255_255_/_0.12)] !font-bold !rounded-[12px] !text-xs !gap-1.5"
+            className="!h-auto !min-h-10 flex-1 sm:flex-none !px-3.5 !py-2.5 bg-slate-800/60 hover:bg-slate-800 text-slate-200 border border-[rgb(255_255_255_/_0.12)] !font-bold !rounded-[12px] !text-xs !gap-1.5"
           >
             <Download className="w-4 h-4" strokeWidth={2.25} />
             <span>Exportar</span>
@@ -615,7 +615,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             material="clear"
             tint={0.68}
             size="md"
-            className="!h-auto !min-h-10 !px-4 !py-2.5 bg-cyan-400/10 hover:bg-cyan-400/15 text-cyan-200 border border-cyan-400/25 !font-bold !rounded-[12px] !text-xs !gap-1.5"
+            className="!h-auto !min-h-10 flex-1 sm:flex-none !px-3.5 !py-2.5 bg-cyan-400/10 hover:bg-cyan-400/15 text-cyan-200 border border-cyan-400/25 !font-bold !rounded-[12px] !text-xs !gap-1.5"
           >
             <FileSpreadsheet className="w-4 h-4" strokeWidth={2.25} />
             <span>Importar Excel</span>
@@ -624,7 +624,7 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
             onClick={() => setShowModal(true)}
             material="tinted"
             size="md"
-            className="!h-auto !min-h-10 !px-4 !py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 !font-bold !rounded-[12px] !text-xs !gap-1.5 shadow-lg shadow-emerald-500/10"
+            className="!h-auto !min-h-10 w-full sm:w-auto !px-4 !py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 !font-bold !rounded-[12px] !text-xs !gap-1.5 shadow-lg shadow-emerald-500/10"
           >
             <Plus className="w-4 h-4" strokeWidth={2.5} />
             <span>Novo cliente</span>

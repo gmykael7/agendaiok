@@ -174,8 +174,8 @@ export function Switch({
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerUp}
-      className={`relative shrink-0 cursor-pointer touch-none rounded-full disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
-      style={{ width: w, height: h }}
+      className={`relative block shrink-0 cursor-pointer touch-none rounded-full border-0 bg-transparent p-0 disabled:cursor-not-allowed disabled:opacity-40 ${focusRing}`}
+      style={{ width: w, height: h, minWidth: w, minHeight: h, maxHeight: h, padding: 0 }}
     >
       {name && on && <input type="hidden" name={name} value="on" />}
       <canvas
@@ -192,7 +192,7 @@ export function Switch({
     </button>
   )
 
-  if (!label) return <span data-theme={theme} className="inline-flex">{control}</span>
+  if (!label) return <span data-theme={theme} className="inline-flex items-center justify-center align-middle leading-none">{control}</span>
 
   return (
     <div data-theme={theme} className={`inline-flex items-center gap-3 ${labelSide === 'left' ? 'flex-row-reverse' : ''}`}>

@@ -6,7 +6,7 @@
 
 import { useId, useRef, type PointerEvent } from 'react'
 
-import { drawTrack, scaleOptics } from './glass/draw'
+import { drawTrack, roundRect, scaleOptics } from './glass/draw'
 import { PRESS, pressedLens, sliderOptics, stepSpring, saturate, type Spring } from './glass/physics'
 import { useGlassCanvas } from './glass/useGlassCanvas'
 import { Icon, type IconName } from './Icon'
@@ -138,6 +138,30 @@ export function RangeSlider({
         accent: color ?? tokens.accent,
       })
       const { lens, x } = glassCenter()
+      const isLightSurface =
+        tokens.text === '#1d1d1f' ||
+        (typeof document !== 'undefined' && document.documentElement.getAttribute('data-app-theme') === 'light')
+      const restOpacity = 1 - saturate(s.press.x)
+      if (isLightSurface && restOpacity > 0.02) {
+        // Sombra e contorno sutis sob a pílula branca em repouso para contraste em fundos claros.
+        const rw = lens.hx * 2 * unit
+        const rh = lens.hy * 2 * unit
+        const rx = (MARGIN.x + x) * unit - rw / 2
+        const ry = MARGIN.top * unit - rh / 2
+        bg.save()
+        bg.globalAlpha = restOpacity
+        bg.shadowColor = 'rgba(15, 23, 42, 0.24)'
+        bg.shadowBlur = Math.max(4, 10 * unit)
+        bg.shadowOffsetY = Math.max(1, 3 * unit)
+        roundRect(bg, rx, ry, rw, rh, rh / 2)
+        bg.fillStyle = '#ffffff'
+        bg.fill()
+        bg.shadowColor = 'transparent'
+        bg.lineWidth = Math.max(1, 1.5 * unit)
+        bg.strokeStyle = 'rgba(15, 23, 42, 0.18)'
+        bg.stroke()
+        bg.restore()
+      }
       return {
         ...lens,
         x: MARGIN.x + x,
@@ -147,7 +171,7 @@ export function RangeSlider({
         shiftX: s.stretch * -60,
         // The resting thumb is a white pill in both themes; it turns to glass only while held.
         frostCenter: '#ffffff',
-        frostEdge: '#e9ebef',
+        frostEdge: isLightSurface ? '#cbd5e1' : '#e9ebef',
       }
     },
   })
