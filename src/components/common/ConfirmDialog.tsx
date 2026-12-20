@@ -2,6 +2,7 @@ import React, { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, AlertTriangle, Info, X } from 'lucide-react';
 import { useDialog } from '../../hooks/useDialog';
+import { GlassButton, GlassCard } from '../liquid-glass';
 
 type ConfirmRequest = {
   kind?: 'confirm' | 'alert';
@@ -115,34 +116,46 @@ function DialogOverlay({
         aria-labelledby={titleId}
         aria-describedby={messageId}
         tabIndex={-1}
-        className="w-full max-w-sm rounded-[24px] border border-[rgb(255_255_255/0.12)] bg-[var(--app-surface-color,#1c1c20)] p-5 text-[var(--app-text-primary,#f8fafc)] shadow-2xl animate-fadeIn focus:outline-none"
+        className="w-full max-w-sm animate-fadeIn focus:outline-none"
       >
-        <h2 id={titleId} className="text-base font-black text-[var(--app-text-primary,#ffffff)]">
-          {request.title || defaultTitle}
-        </h2>
-        <p id={messageId} className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[var(--app-text-muted,#cbd5e1)]">
-          {request.message}
-        </p>
-        <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          {!isAlert && (
-            <button
+        <GlassCard
+          material="clear"
+          tint={0.86}
+          blur={6}
+          className="w-full !rounded-[24px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[var(--app-surface-color,#1c1c20)] p-5 text-[var(--app-text-primary,#f8fafc)] shadow-2xl"
+        >
+          <h2 id={titleId} className="text-base font-black text-[var(--app-text-primary,#ffffff)]">
+            {request.title || defaultTitle}
+          </h2>
+          <p id={messageId} className="mt-2 whitespace-pre-line text-sm leading-relaxed text-[var(--app-text-muted,#cbd5e1)]">
+            {request.message}
+          </p>
+          <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            {!isAlert && (
+              <GlassButton
+                type="button"
+                autoFocus={Boolean(request.danger)}
+                onClick={() => onClose(false)}
+                material="clear"
+                tint={0.7}
+                size="md"
+                className="!h-auto !min-h-11 !rounded-[12px] border border-[var(--app-border-color,rgb(255_255_255/0.12))] !px-4 !text-sm !font-bold text-[var(--app-text-primary,#e2e8f0)] transition hover:bg-[var(--app-support-soft,rgb(255_255_255/0.06))]"
+              >
+                {request.cancelLabel || 'Cancelar'}
+              </GlassButton>
+            )}
+            <GlassButton
               type="button"
-              autoFocus={Boolean(request.danger)}
-              onClick={() => onClose(false)}
-              className="min-h-11 rounded-[14px] border border-[var(--app-border-color,rgb(255_255_255/0.12))] px-4 text-sm font-bold text-[var(--app-text-primary,#e2e8f0)] transition hover:bg-[var(--app-support-soft,rgb(255_255_255/0.06))] active:scale-95"
+              autoFocus={!request.danger || isAlert}
+              onClick={() => onClose(true)}
+              material="tinted"
+              size="md"
+              className={`!h-auto !min-h-11 !rounded-[12px] !px-4 !text-sm !font-black ${confirmClass}`}
             >
-              {request.cancelLabel || 'Cancelar'}
-            </button>
-          )}
-          <button
-            type="button"
-            autoFocus={!request.danger || isAlert}
-            onClick={() => onClose(true)}
-            className={`min-h-11 rounded-[14px] px-4 text-sm font-black transition active:scale-95 ${confirmClass}`}
-          >
-            {request.confirmLabel || (isAlert ? 'Entendi' : 'Confirmar')}
-          </button>
-        </div>
+              {request.confirmLabel || (isAlert ? 'Entendi' : 'Confirmar')}
+            </GlassButton>
+          </div>
+        </GlassCard>
       </div>
     </div>
   );

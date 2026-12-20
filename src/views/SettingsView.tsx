@@ -11,6 +11,7 @@ import {
   Gift, Award, Scissors
 } from 'lucide-react';
 import { LoyaltyCardWidget } from '../components/loyalty/LoyaltyCardWidget';
+import { GlassRangeSlider, GlassSwitch } from '../components/liquid-glass';
 import { BusinessClosurePeriod, BusinessType, Organization, PublicGalleryImage } from '../types';
 import { AppThemeMode, AppThemePreference, DEFAULT_MODERN_PALETTE_ID, MODERN_PALETTES, ModernPalette, findModernPalette, applyAppTheme } from '../config/theme';
 import { INITIAL_ORG, INITIAL_SERVICES, INITIAL_BARBERS, INITIAL_APPOINTMENTS } from '../data/mockData';
@@ -69,27 +70,26 @@ interface SettingsToggleProps {
   disabledLabel?: string;
 }
 
-/** Switch acessível: destaque colorido indica ligado; neutro escuro indica desligado. */
+/** Switch acessível em Liquid Glass: destaque colorido indica ligado; neutro indica desligado. */
 const SettingsToggle: React.FC<SettingsToggleProps> = ({ checked, onClick, label, disabled = false, disabledLabel }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    onClick={onClick}
-    aria-label={disabled ? disabledLabel || label : `${checked ? 'Desativar' : 'Ativar'} ${label}`}
+  <div
+    className="inline-flex h-11 shrink-0 items-center gap-2.5 rounded-[12px] border border-[var(--app-border-color)] bg-[var(--app-surface-dark)] px-3 text-xs font-black"
     title={disabled ? disabledLabel || label : `${checked ? 'Desativar' : 'Ativar'} ${label}`}
-    disabled={disabled}
-    className={`inline-flex h-11 min-w-28 shrink-0 items-center justify-between gap-2.5 rounded-xl border px-3 text-xs font-black transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0B1120] disabled:cursor-not-allowed disabled:opacity-55 ${
-      checked
-        ? 'border-emerald-400 bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-        : 'border-[var(--app-border-color)] bg-slate-800/90 text-slate-200 hover:bg-slate-700'
-    }`}
   >
-    <span>{disabled ? 'Complete' : checked ? 'Ativo' : 'Inativo'}</span>
-    <span aria-hidden="true" className={`flex h-5 w-8 items-center rounded-full p-0.5 transition-colors ${checked ? 'justify-end bg-slate-950/25' : 'justify-start bg-slate-950/60'}`}>
-      <span className="h-3.5 w-3.5 rounded-full bg-white shadow-sm" />
+    <span className={checked ? 'text-emerald-400' : 'text-[var(--app-text-muted)]'}>
+      {disabled ? 'Complete' : checked ? 'Ativo' : 'Inativo'}
     </span>
-  </button>
+    <GlassSwitch
+      checked={checked}
+      onChange={() => {
+        if (!disabled) onClick();
+      }}
+      disabled={disabled}
+      label=""
+      size="sm"
+      color="#10b981"
+    />
+  </div>
 );
 
 const FeatureState: React.FC<{ active: boolean; pendingLabel?: string }> = ({ active, pendingLabel }) => (
@@ -1623,22 +1623,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     </select>
                   </label>
 
-                  <label className="space-y-1.5">
+                  <div className="space-y-1.5">
                     <span className="text-[11px] font-semibold text-slate-300 flex items-center justify-between">
                       <span>Volume</span>
                       <span className="font-mono text-cyan-300">{tvSoundVolume}%</span>
                     </span>
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      step="5"
+                    <GlassRangeSlider
+                      min={0}
+                      max={100}
+                      step={5}
                       value={tvSoundVolume}
-                      onChange={(e) => setTvSoundVolume(Number(e.target.value))}
-                      className="w-full accent-cyan-400"
+                      onChange={setTvSoundVolume}
+                      label=""
+                      showValue={false}
+                      size="sm"
+                      color="#22d3ee"
                     />
                     <span className="block text-[10px] text-slate-500">O mesmo agendamento não toca novamente a cada atualização.</span>
-                  </label>
+                  </div>
                 </div>
               )}
             </div>

@@ -10,6 +10,7 @@ import { BarberAvatar } from '../components/common/BarberAvatar';
 import { activeProfessionals, hasPaidTeamPlan, FREE_TEAM_LIMIT_MESSAGE, TEAM_PLAN_PRICE_LABEL } from '../utils/tenantPlan';
 import { TEAM_UPGRADE_URL } from '../config/urls';
 import { getBusinessTerminology } from '../utils/businessType';
+import { GlassCheckbox, GlassRangeSlider } from '../components/liquid-glass';
 
 interface TeamViewProps {
   org: Organization;
@@ -231,17 +232,16 @@ export const TeamView: React.FC<TeamViewProps> = ({
                       {barber.commission_rate}%
                     </span>
                   </div>
-                  <input
-                    type="range"
-                    aria-label={`Percentual de comissão de ${barber.full_name}`}
-                    min="0"
-                    max="100"
-                    step="5"
+                  <GlassRangeSlider
+                    min={0}
+                    max={100}
+                    step={5}
                     value={barber.commission_rate}
-                    onChange={(e) => updateCommissionRate(barber.id, parseInt(e.target.value, 10))}
-                    onMouseUp={() => appToast(`Comissão de ${barber.full_name.split(' ')[0]} salva!`)}
-                    onTouchEnd={() => appToast(`Comissão de ${barber.full_name.split(' ')[0]} salva!`)}
-                    className="w-full accent-emerald-500 bg-slate-800 rounded-lg h-2 cursor-pointer"
+                    onChange={(val) => updateCommissionRate(barber.id, val)}
+                    label=""
+                    showValue={false}
+                    size="sm"
+                    color="#10b981"
                   />
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex justify-between text-[10px] text-slate-500 font-mono flex-1">
@@ -345,10 +345,19 @@ export const TeamView: React.FC<TeamViewProps> = ({
                     <label className="block text-xs font-semibold text-slate-300 mb-1">
                       Comissão Inicial (%)
                     </label>
-                    <label className="mb-2 flex items-start gap-2.5 rounded-xl border border-slate-800 bg-slate-950 p-3 cursor-pointer">
-                      <input type="checkbox" checked={soloOwner} onChange={(e) => { setSoloOwner(e.target.checked); if (e.target.checked) setCommissionRate(0); }} className="mt-0.5 h-5 w-5 accent-emerald-500 cursor-pointer" />
+                    <div className="mb-2 flex items-start gap-2.5 rounded-xl border border-[rgb(255_255_255_/_0.12)] bg-slate-950 p-3">
+                      <GlassCheckbox
+                        checked={soloOwner}
+                        onChange={(next) => {
+                          setSoloOwner(next);
+                          if (next) setCommissionRate(0);
+                        }}
+                        label=""
+                        size="md"
+                        color="#10b981"
+                      />
                       <span><strong className="block text-xs text-white">Atende sozinho</strong><span className="block text-[11px] text-slate-400">O dono é o próprio profissional. Sem comissão: o líquido do caixa é o valor que ele recebe.</span></span>
-                    </label>
+                    </div>
                     <div className="flex gap-2">
                       <input
                         type="number"

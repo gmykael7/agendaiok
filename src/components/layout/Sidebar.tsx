@@ -23,6 +23,7 @@ import {
   IconlyProps,
 } from '../common/IconlyIcons';
 import { Organization, StaffPermissions, TabType } from '../../types';
+import { GlassButton, GlassLayer } from '../liquid-glass';
 import { BrandLogo } from '../common/BrandLogo';
 import { AgencyCredit } from '../common/AgencyCredit';
 import { getClientBookingUrl } from '../../config/urls';
@@ -104,25 +105,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
 
           {org && (
-            <a
-              href={publicPageUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-3.5 py-3 mx-3 my-3 rounded-[16px] border border-[var(--app-border-color)] bg-[var(--app-support-soft)] flex items-center justify-between gap-2 transition-transform hover:-translate-y-0.5"
-              title={`Abrir página pública: ${publicPageLabel}`}
-              aria-label={`Abrir página pública de ${org.name}`}
+            <GlassButton
+              asChild
+              material="clear"
+              tint={0.72}
+              size="md"
+              className="!h-auto !px-3.5 !py-3 mx-3 my-3 !rounded-[16px] border border-[var(--app-border-color)] bg-[var(--app-support-soft)] !justify-between !gap-2 w-[calc(100%-1.5rem)]"
             >
-              <div className="flex items-center gap-2.5 overflow-hidden">
-                <div className="support-surface-block w-8 h-8 rounded-[10px] bg-[var(--app-support-surface)] text-[var(--app-support-ink)] flex items-center justify-center shrink-0">
-                  <Building2 className="w-4 h-4" strokeWidth={2} />
+              <a
+                href={publicPageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`Abrir página pública: ${publicPageLabel}`}
+                aria-label={`Abrir página pública de ${org.name}`}
+              >
+                <div className="flex items-center gap-2.5 overflow-hidden">
+                  <div className="support-surface-block w-8 h-8 rounded-[10px] bg-[var(--app-support-surface)] text-[var(--app-support-ink)] flex items-center justify-center shrink-0">
+                    <Building2 className="w-4 h-4" strokeWidth={2} />
+                  </div>
+                  <div className="truncate text-left">
+                    <p className="text-xs font-semibold text-[var(--app-text-primary)] truncate">{org.name}</p>
+                    <p className="text-[10px] text-[var(--app-text-muted)] truncate font-mono">{publicPageLabel}</p>
+                  </div>
                 </div>
-                <div className="truncate">
-                  <p className="text-xs font-semibold text-[var(--app-text-primary)] truncate">{org.name}</p>
-                  <p className="text-[10px] text-[var(--app-text-muted)] truncate font-mono">{publicPageLabel}</p>
-                </div>
-              </div>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[var(--app-text-muted)] shrink-0" />
-            </a>
+                <ArrowUpRight className="w-3.5 h-3.5 text-[var(--app-text-muted)] shrink-0" strokeWidth={2} />
+              </a>
+            </GlassButton>
           )}
 
           <nav className="app-sidebar-nav px-3 space-y-1 mt-2" aria-label="Navegação principal">
@@ -133,17 +141,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
               return (
                 <button
                   key={item.id}
+                  data-glass-host={isActive ? '' : undefined}
                   onClick={() => {
                     setCurrentTab(item.id);
                     setIsSidebarOpen(false);
                   }}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`app-sidebar-item w-full flex items-center gap-3 px-3 py-2.5 rounded-[14px] text-xs font-medium transition-all ${
+                  className={`app-sidebar-item relative w-full flex items-center gap-3 px-3 py-2.5 rounded-[14px] text-xs font-medium transition-all ${
                     isActive
                       ? 'bg-[var(--brand-accent-soft)] text-[var(--app-text-primary)] border border-[var(--brand-color)] font-semibold'
                       : 'text-[var(--app-text-muted)] hover:bg-[var(--app-support-soft)] hover:text-[var(--app-text-primary)]'
                   }`}
                 >
+                  {isActive && <GlassLayer material="clear" tint={0.75} blur={3} swell={false} />}
                   <span className={`w-8 h-8 rounded-[10px] flex items-center justify-center ${isActive ? 'bg-[var(--brand-color)] text-[var(--brand-contrast-color)]' : 'bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] text-[var(--app-text-muted)]'}`}>
                     <Icon active={isActive} className="w-[18px] h-[18px]" />
                   </span>

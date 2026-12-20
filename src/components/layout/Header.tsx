@@ -19,7 +19,7 @@ import { AppNotification, Appointment, Barber, Client, Organization, TabType } f
 import { setAgendaFocus } from '../../utils/agendaFocus';
 import { setBarberSearchFocus, setClientSearchFocus } from '../../utils/searchFocus';
 import { scrollPageToTop, shouldIgnoreHeaderScrollTap } from '../../utils/scrollTop';
-import { GlassButton, GlassCard } from '../liquid-glass';
+import { GlassCard, GlassLayer } from '../liquid-glass';
 
 interface HeaderProps {
   org: Organization | null;
@@ -291,8 +291,12 @@ export const Header: React.FC<HeaderProps> = ({
         {/* CENTRO / EXPANSÍVEL: BUSCA FLUIDA */}
         {isSearchExpanded ? (
           <div ref={searchContainerRef} className="relative flex-1 max-w-xl mx-auto animate-fadeIn">
-            <div className="relative flex items-center">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={2} />
+            <div
+              data-glass-host=""
+              className="relative flex items-center rounded-[14px] bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] focus-within:border-[var(--brand-color)]"
+            >
+              <GlassLayer material="clear" tint={0.78} blur={4} swell={false} />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" strokeWidth={2} />
               <input
                 ref={searchInputRef}
                 type="search"
@@ -300,7 +304,7 @@ export const Header: React.FC<HeaderProps> = ({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Busque uma tela, ajuste, cliente ou horário..."
-                className="w-full rounded-[14px] bg-[var(--app-surface-dark)] pl-10 pr-10 py-2.5 text-xs text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] border border-[var(--app-border-color)] focus:outline-none focus:border-[var(--brand-color)]"
+                className="relative z-10 w-full rounded-[14px] bg-transparent pl-10 pr-10 py-2.5 text-xs text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)] border-0 focus:outline-none"
               />
               <button
                 type="button"
@@ -309,7 +313,7 @@ export const Header: React.FC<HeaderProps> = ({
                   setQuery('');
                   setIsSearchExpanded(false);
                 }}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)] rounded-[10px] hover:bg-[var(--app-support-soft)] transition-colors min-w-[40px] min-h-[40px] inline-flex items-center justify-center"
+                className="relative z-10 absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)] rounded-[10px] hover:bg-[var(--app-support-soft)] transition-colors min-w-[40px] min-h-[40px] inline-flex items-center justify-center"
               >
                 <X className="w-4 h-4" strokeWidth={2} />
               </button>
@@ -378,13 +382,10 @@ export const Header: React.FC<HeaderProps> = ({
           )}
 
           {!isSearchExpanded && onAssistantToggle && (
-            <GlassButton
+            <button
               type="button"
               onClick={onAssistantToggle}
-              material="clear"
-              tint={0.7}
-              size="md"
-              className={`group !h-11 !min-w-11 !gap-2 !rounded-[10px] !px-2.5 transition-colors ${assistantOpen ? 'bg-[var(--brand-accent-soft)] text-[var(--app-text-primary)]' : 'text-[var(--app-text-muted)] hover:bg-[var(--app-support-soft)] hover:text-[var(--app-text-primary)]'}`}
+              className={`group flex h-11 min-w-11 items-center justify-center gap-2 rounded-[10px] px-2.5 transition-colors ${assistantOpen ? 'bg-[var(--brand-accent-soft)] text-[var(--app-text-primary)]' : 'text-[var(--app-text-muted)] hover:bg-[var(--app-support-soft)] hover:text-[var(--app-text-primary)]'}`}
               title="Como posso ajudar?"
               aria-label="Abrir assistente: Como posso ajudar?"
               aria-expanded={assistantOpen}
@@ -392,22 +393,19 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <AgendaiMascot size={30} interactive={false} label="" />
               <span className="hidden xl:inline text-xs font-semibold whitespace-nowrap">Como posso ajudar?</span>
-            </GlassButton>
+            </button>
           )}
 
-          <GlassButton
+          <button
             type="button"
             onClick={() => setNotificationsOpen((prev) => !prev)}
-            material="clear"
-            tint={0.72}
-            size="md"
-            className="relative !h-11 !w-11 !px-0 !rounded-[10px] bg-[var(--app-support-soft)] text-[var(--app-text-primary)] hover:brightness-95"
+            className="relative h-11 w-11 rounded-[10px] flex items-center justify-center transition-all duration-200 active:scale-95 bg-[var(--app-support-soft)] text-[var(--app-text-primary)] hover:brightness-95"
             title="Central de notificações"
             aria-label={unreadCount > 0 ? `Central de notificações, ${unreadCount} não lidas` : 'Central de notificações'}
             aria-expanded={notificationsOpen}
           >
             <NotificationBell key={org?.id || 'no-org'} notifications={notifications} open={notificationsOpen} />
-          </GlassButton>
+          </button>
         </div>
       </div>
 
