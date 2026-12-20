@@ -328,13 +328,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               material="clear"
               tint={0.62}
               size="md"
-              className="!h-auto !min-h-11 !gap-1.5 !px-3 sm:!px-3.5 !rounded-[12px] !text-xs !font-semibold shrink-0"
+              pull={false}
+              icon={
+                <span className="icon-swap" aria-hidden="true">
+                  <Check className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden={!copiedLink} />
+                  <Share2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden={copiedLink} />
+                </span>
+              }
+              iconPosition="start"
+              className="!h-auto !min-h-11 !gap-1.5 !px-3.5 !rounded-full !text-xs !font-semibold shrink-0"
               title="Copiar link de agendamento do cliente"
             >
-              <span className="icon-swap" aria-hidden="true">
-                <Check className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden={!copiedLink} />
-                <Share2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden={copiedLink} />
-              </span>
               {copiedLink ? 'Link copiado!' : 'Link Cliente'}
             </GlassButton>
             <GlassButton
@@ -342,9 +346,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               material="clear"
               tint={0.62}
               size="md"
-              className="!h-auto !min-h-11 !gap-1.5 !px-3 sm:!px-3.5 !rounded-[12px] !text-xs !font-semibold shrink-0"
+              pull={false}
+              icon={<Calendar className="w-3.5 h-3.5" strokeWidth={2} />}
+              iconPosition="start"
+              className="!h-auto !min-h-11 !gap-1.5 !px-3.5 !rounded-full !text-xs !font-semibold shrink-0"
             >
-              <Calendar className="w-3.5 h-3.5" strokeWidth={2} /> Ver agenda
+              Ver agenda
             </GlassButton>
           </div>
         </div>
@@ -373,9 +380,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             material="clear"
             tint={0.72}
             size="md"
-            className="!h-auto !min-h-11 shrink-0 !gap-2 !rounded-[12px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] !px-4 !text-sm !font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-support-soft)]"
+            pull={false}
+            icon={<ArrowRight className="h-4 w-4" strokeWidth={2.25} />}
+            iconPosition="end"
+            className="!h-auto !min-h-11 shrink-0 !gap-2 !rounded-full border border-[var(--app-border-color)] bg-[var(--app-surface-color)] !px-4 !text-sm !font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-support-soft)]"
           >
-            Abrir tour <ArrowRight className="h-4 w-4" strokeWidth={2.25} />
+            Abrir tour
           </GlassButton>
         </div>
       </div>}
@@ -449,10 +459,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onClick={openNewAppointment}
               material="tinted"
               size="md"
-              className="!h-auto !min-h-11 !px-3.5 sm:!px-4 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] !font-bold !rounded-[12px] !text-xs sm:!text-sm !gap-2 whitespace-nowrap"
+              icon={<Plus className="w-4 h-4" strokeWidth={2.5} />}
+              iconPosition="start"
+              className="!h-auto !min-h-11 !px-4 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] !font-bold !rounded-full !text-xs sm:!text-sm !gap-2 whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" strokeWidth={2.5} />
-              <span>Novo atendimento</span>
+              Novo atendimento
             </GlassButton>
           </div>
         </div>

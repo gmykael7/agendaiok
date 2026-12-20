@@ -9,8 +9,10 @@ import { DemoBanner } from './components/common/DemoBanner';
 import { IS_DEMO } from './utils/demoSandbox';
 import { BrandLoader } from './components/common/AppLoader';
 import { applyMotionPreference } from './utils/motionPref';
+import { setGlassTempo } from './components/liquid-glass';
 
 applyMotionPreference();
+setGlassTempo('quick');
 
 // Trata erro de chunk dinâmico desatualizado após novo deploy
 window.addEventListener('vite:preloadError', () => {

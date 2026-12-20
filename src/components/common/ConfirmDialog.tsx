@@ -139,7 +139,8 @@ function DialogOverlay({
                 material="clear"
                 tint={0.7}
                 size="md"
-                className="!h-auto !min-h-11 !rounded-[12px] border border-[var(--app-border-color,rgb(255_255_255/0.12))] !px-4 !text-sm !font-bold text-[var(--app-text-primary,#e2e8f0)] transition hover:bg-[var(--app-support-soft,rgb(255_255_255/0.06))]"
+                pull={false}
+                className="!h-auto !min-h-11 !rounded-full border border-[var(--app-border-color,rgb(255_255_255/0.12))] !px-5 !text-sm !font-bold text-[var(--app-text-primary,#e2e8f0)] transition hover:bg-[var(--app-support-soft,rgb(255_255_255/0.06))]"
               >
                 {request.cancelLabel || 'Cancelar'}
               </GlassButton>
@@ -150,7 +151,8 @@ function DialogOverlay({
               onClick={() => onClose(true)}
               material="tinted"
               size="md"
-              className={`!h-auto !min-h-11 !rounded-[12px] !px-4 !text-sm !font-black ${confirmClass}`}
+              pull={false}
+              className={`!h-auto !min-h-11 !rounded-full !px-5 !text-sm !font-black ${confirmClass}`}
             >
               {request.confirmLabel || (isAlert ? 'Entendi' : 'Confirmar')}
             </GlassButton>

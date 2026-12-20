@@ -381,10 +381,11 @@ export const AtendimentosView: React.FC<AtendimentosViewProps> = ({
           }}
           material="tinted"
           size="md"
-          className="!h-auto !min-h-11 !px-4 !py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 !font-bold !rounded-[12px] !text-xs !gap-1.5 shadow-lg shadow-emerald-500/10 shrink-0"
+          icon={<Plus className="w-4 h-4" strokeWidth={2.5} />}
+          iconPosition="start"
+          className="!h-auto !min-h-11 !px-5 !py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 !font-bold !rounded-full !text-xs !gap-1.5 shadow-lg shadow-emerald-500/10 shrink-0"
         >
-          <Plus className="w-4 h-4" strokeWidth={2.5} />
-          <span>Novo Atendimento</span>
+          Novo Atendimento
         </GlassButton>
       </GlassCard>
 

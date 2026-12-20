@@ -237,7 +237,7 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
           <h2 className="text-xl sm:text-2xl font-black text-[var(--app-text-primary)] flex items-center gap-2.5"><Boxes className="w-6 h-6 text-[var(--brand-accent-text)]" strokeWidth={2.25} />Produtos Físicos & Estoque</h2>
           <p className="text-xs sm:text-sm text-[var(--app-text-muted)] mt-1">Venda no balcão, controle estoque e publique sua vitrine no site do cliente. Serviços continuam separados.</p>
         </div>
-        <GlassButton onClick={openNewProduct} material="tinted" size="md" className="!h-auto !min-h-11 !px-4 !py-2.5 bg-[var(--brand-color)] text-[var(--brand-contrast-color)] hover:brightness-105 !rounded-[12px] !text-xs !font-black !gap-2 shrink-0"><PackagePlus className="w-4 h-4" strokeWidth={2.5} />Novo produto</GlassButton>
+        <GlassButton onClick={openNewProduct} material="tinted" size="md" icon={<PackagePlus className="w-4 h-4" strokeWidth={2.5} />} iconPosition="start" className="!h-auto !min-h-11 !px-5 !py-2.5 bg-[var(--brand-color)] text-[var(--brand-contrast-color)] hover:brightness-105 !rounded-full !text-xs !font-black !gap-2 shrink-0">Novo produto</GlassButton>
       </GlassCard>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">

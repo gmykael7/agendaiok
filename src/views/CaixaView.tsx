@@ -181,9 +181,12 @@ export const CaixaView: React.FC<CaixaViewProps> = ({ appointments, barbers, pro
             material="clear"
             tint={0.68}
             size="md"
-            className="min-w-0 !h-auto !min-h-10 !gap-2 !rounded-[12px] bg-emerald-400/10 hover:bg-emerald-400/15 border border-emerald-400/25 !px-3.5 !py-2 !text-xs !font-black text-emerald-300 shadow-sm"
+            pull={false}
+            icon={<PlusCircle className="w-4 h-4" strokeWidth={2.5} />}
+            iconPosition="start"
+            className="min-w-0 !h-auto !min-h-10 !gap-2 !rounded-full bg-emerald-400/10 hover:bg-emerald-400/15 border border-emerald-400/25 !px-4 !py-2 !text-xs !font-black text-emerald-300 shadow-sm"
           >
-            <PlusCircle className="w-4 h-4" strokeWidth={2.5} /> Adicionar
+            Adicionar
           </GlassButton>
           <GlassButton
             type="button"
@@ -191,9 +194,12 @@ export const CaixaView: React.FC<CaixaViewProps> = ({ appointments, barbers, pro
             material="clear"
             tint={0.68}
             size="md"
-            className="min-w-0 !h-auto !min-h-10 !gap-2 !rounded-[12px] bg-rose-400/10 hover:bg-rose-400/15 border border-rose-400/25 !px-3.5 !py-2 !text-xs !font-black text-rose-300 shadow-sm"
+            pull={false}
+            icon={<MinusCircle className="w-4 h-4" strokeWidth={2.5} />}
+            iconPosition="start"
+            className="min-w-0 !h-auto !min-h-10 !gap-2 !rounded-full bg-rose-400/10 hover:bg-rose-400/15 border border-rose-400/25 !px-4 !py-2 !text-xs !font-black text-rose-300 shadow-sm"
           >
-            <MinusCircle className="w-4 h-4" strokeWidth={2.5} /> Retirar
+            Retirar
           </GlassButton>
           {onNavigateToProducts && (
             <GlassButton
@@ -202,9 +208,12 @@ export const CaixaView: React.FC<CaixaViewProps> = ({ appointments, barbers, pro
               material="clear"
               tint={0.68}
               size="md"
-              className="min-w-0 !h-auto !min-h-10 !gap-2 !rounded-[12px] bg-slate-950/70 hover:bg-slate-900 border border-[rgb(255_255_255_/_0.12)] !px-3 !py-2 !text-xs !font-bold text-white"
+              pull={false}
+              icon={<Boxes className="w-4 h-4 text-cyan-300" strokeWidth={2.25} />}
+              iconPosition="start"
+              className="min-w-0 !h-auto !min-h-10 !gap-2 !rounded-full bg-slate-950/70 hover:bg-slate-900 border border-[rgb(255_255_255_/_0.12)] !px-3.5 !py-2 !text-xs !font-bold text-white"
             >
-              <Boxes className="w-4 h-4 text-cyan-300" strokeWidth={2.25} /> Produtos <ArrowRight className="w-3.5 h-3.5 text-slate-500" strokeWidth={2.25} />
+              <span className="inline-flex items-center gap-1.5">Produtos <ArrowRight className="w-3.5 h-3.5 text-slate-500" strokeWidth={2.25} /></span>
             </GlassButton>
           )}
           {onNavigateToReports && (
@@ -214,9 +223,12 @@ export const CaixaView: React.FC<CaixaViewProps> = ({ appointments, barbers, pro
               material="clear"
               tint={0.68}
               size="md"
-              className="min-w-0 !h-auto !min-h-10 !gap-2 !rounded-[12px] bg-slate-950/70 hover:bg-slate-900 border border-[rgb(255_255_255_/_0.12)] !px-3 !py-2 !text-xs !font-bold text-white"
+              pull={false}
+              icon={<BarChart3 className="w-4 h-4 text-cyan-300" strokeWidth={2.25} />}
+              iconPosition="start"
+              className="min-w-0 !h-auto !min-h-10 !gap-2 !rounded-full bg-slate-950/70 hover:bg-slate-900 border border-[rgb(255_255_255_/_0.12)] !px-3.5 !py-2 !text-xs !font-bold text-white"
             >
-              <BarChart3 className="w-4 h-4 text-cyan-300" strokeWidth={2.25} /> Relatórios <ArrowRight className="w-3.5 h-3.5 text-slate-500" strokeWidth={2.25} />
+              <span className="inline-flex items-center gap-1.5">Relatórios <ArrowRight className="w-3.5 h-3.5 text-slate-500" strokeWidth={2.25} /></span>
             </GlassButton>
           )}
         </div>

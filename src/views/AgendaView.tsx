@@ -747,7 +747,8 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             material="clear"
             tint={0.7}
             size="md"
-            className={`!h-auto !min-h-9 !px-3 !py-2 !rounded-[12px] !text-xs !font-bold shrink-0 !gap-1.5 ${
+            pull={false}
+            className={`!h-auto !min-h-9 !px-3.5 !py-2 !rounded-full !text-xs !font-bold shrink-0 !gap-1.5 ${
               selectedDate === getLocalDateKey()
                 ? 'bg-[#0B1120] text-emerald-400 border border-emerald-500/30'
                 : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/50 shadow-sm'
@@ -793,16 +794,20 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             material="clear"
             tint={0.72}
             size="md"
-            className="!h-auto !min-h-9 !px-3 !py-2 bg-[var(--app-surface-color)] hover:bg-[var(--app-support-soft)] text-[var(--app-text-primary)] border border-[var(--app-border-color)] !rounded-[12px] !text-xs !font-bold !gap-1.5 shrink-0"
+            pull={false}
+            icon={<Zap className="w-3.5 h-3.5 text-[var(--brand-accent-text)]" strokeWidth={2.25} />}
+            iconPosition="start"
+            className="!h-auto !min-h-9 !px-3.5 !py-2 bg-[var(--app-surface-color)] hover:bg-[var(--app-support-soft)] text-[var(--app-text-primary)] border border-[var(--app-border-color)] !rounded-full !text-xs !font-bold !gap-1.5 shrink-0"
             title="Abrir Lista de Espera Relâmpago"
           >
-            <Zap className="w-3.5 h-3.5 text-[var(--brand-accent-text)]" strokeWidth={2.25} />
-            <span>Fila de Espera</span>
-            {waitlist.filter((w) => w.status === 'waiting').length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-[var(--brand-color)] text-[var(--brand-contrast-color)] text-[10px] font-black">
-                {waitlist.filter((w) => w.status === 'waiting').length}
-              </span>
-            )}
+            <span className="inline-flex items-center gap-1.5">
+              <span>Fila de Espera</span>
+              {waitlist.filter((w) => w.status === 'waiting').length > 0 && (
+                <span className="px-1.5 py-0.2 rounded-full bg-[var(--brand-color)] text-[var(--brand-contrast-color)] text-[10px] font-black">
+                  {waitlist.filter((w) => w.status === 'waiting').length}
+                </span>
+              )}
+            </span>
           </GlassButton>
 
           {org.rotation_enabled && nextRotationBarber && (
@@ -824,11 +829,13 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             material="clear"
             tint={0.72}
             size="md"
-            className="!h-auto !min-h-9 !px-3 !py-2 bg-[var(--app-support-soft)] hover:brightness-95 text-[var(--app-text-primary)] border border-[var(--app-border-color)] !rounded-[12px] !text-xs !font-bold !gap-1.5 shrink-0"
+            pull={false}
+            icon={<BellRing className={`w-3.5 h-3.5 ${triggeringReminders ? 'animate-bounce' : ''}`} strokeWidth={2} />}
+            iconPosition="start"
+            className="!h-auto !min-h-9 !px-3.5 !py-2 bg-[var(--app-support-soft)] hover:brightness-95 text-[var(--app-text-primary)] border border-[var(--app-border-color)] !rounded-full !text-xs !font-bold !gap-1.5 shrink-0"
             title="Verificar e enviar lembretes automáticos de WhatsApp aos clientes com horário nas próximas 2 horas"
           >
-            <BellRing className={`w-3.5 h-3.5 ${triggeringReminders ? 'animate-bounce' : ''}`} strokeWidth={2} />
-            <span>{triggeringReminders ? 'Enviando...' : 'Lembretes WhatsApp'}</span>
+            {triggeringReminders ? 'Enviando...' : 'Lembretes WhatsApp'}
           </GlassButton>
 
           <GlassButton
@@ -842,10 +849,11 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             }}
             material="tinted"
             size="md"
-            className="!h-auto !min-h-9 !px-3.5 !py-2 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] !font-bold !rounded-[12px] !text-xs !gap-1.5 shrink-0"
+            icon={<Plus className="w-3.5 h-3.5" strokeWidth={2.5} />}
+            iconPosition="start"
+            className="!h-auto !min-h-9 !px-4 !py-2 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] !font-bold !rounded-full !text-xs !gap-1.5 shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
-            <span>Agendar</span>
+            Agendar
           </GlassButton>
         </div>
       </div>

@@ -264,11 +264,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
               material="clear"
               tint={0.7}
               size="sm"
-              className="!h-auto !min-h-[36px] !gap-1.5 !rounded-[10px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[var(--app-surface-dark)] !px-3 !text-xs !font-medium text-[var(--app-text-muted)] transition-colors hover:text-[var(--app-text-primary)]"
+              icon={<ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />}
+              iconPosition="start"
+              pull={false}
+              className="!h-auto !min-h-[36px] !gap-1.5 !rounded-full border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[var(--app-surface-dark)] !px-3.5 !text-xs !font-medium text-[var(--app-text-muted)] transition-colors hover:text-[var(--app-text-primary)]"
               aria-label="Voltar para a apresentação do AgendAI"
             >
-              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
-              <span>Voltar</span>
+              Voltar
             </GlassButton>
           )}
         </div>
@@ -402,16 +404,12 @@ export const AuthView: React.FC<AuthViewProps> = ({
               disabled={isLoadingCloud}
               material="tinted"
               size="md"
-              className="w-full !h-11 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] !font-bold !rounded-[12px] !text-sm !gap-2"
+              pull={false}
+              icon={isLoadingCloud ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2.25} /> : undefined}
+              iconPosition="start"
+              className="w-full !h-11 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] !font-bold !rounded-full !text-sm !gap-2"
             >
-              {isLoadingCloud ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2.25} />
-                  <span>Entrando...</span>
-                </>
-              ) : (
-                <span>Entrar</span>
-              )}
+              {isLoadingCloud ? 'Entrando...' : 'Entrar'}
             </GlassButton>
           </form>
         ) : (
@@ -638,16 +636,12 @@ export const AuthView: React.FC<AuthViewProps> = ({
               disabled={isLoadingCloud}
               material="tinted"
               size="md"
-              className="w-full !h-11 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] !font-bold !rounded-[12px] !text-sm mt-1 !gap-2"
+              pull={false}
+              icon={isLoadingCloud ? <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2.25} /> : undefined}
+              iconPosition="start"
+              className="w-full !h-11 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] !font-bold !rounded-full !text-sm mt-1 !gap-2"
             >
-              {isLoadingCloud ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2.25} />
-                  <span>Criando conta...</span>
-                </>
-              ) : (
-                <span>Criar conta e entrar</span>
-              )}
+              {isLoadingCloud ? 'Criando conta...' : 'Criar conta e entrar'}
             </GlassButton>
           </form>
         )}

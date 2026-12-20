@@ -169,6 +169,9 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
             material={appThemeMode === 'light' ? 'tinted' : 'clear'}
             tint={appThemeMode === 'light' ? 0.9 : 0.24}
             size="md"
+            icon={<LogIn className="h-4 w-4" strokeWidth={2.25} />}
+            iconPosition="start"
+            pull={false}
             aria-label="Entrar na minha conta"
             className={`landing-header-secondary-action !h-10 !min-h-10 !gap-1.5 !rounded-full !px-3 !text-xs !font-bold transition sm:!gap-2 sm:!px-5 ${
               appThemeMode === 'light'
@@ -176,18 +179,19 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
                 : 'border border-white/20 bg-white/10 text-white hover:bg-white/20'
             }`}
           >
-            <LogIn className="h-4 w-4" strokeWidth={2.25} />
-            <span>Entrar</span>
+            Entrar
           </GlassButton>
           <GlassButton
             type="button"
             onClick={onRegister}
             material="tinted"
             size="md"
+            icon={<UserPlus className="h-4 w-4" strokeWidth={2.5} />}
+            iconPosition="start"
+            pull={false}
             className="landing-header-primary-action !h-10 !min-h-10 !gap-1.5 whitespace-nowrap !rounded-full bg-[var(--public-accent)] !px-3 !text-xs !font-black text-[var(--public-accent-contrast)] transition hover:brightness-105 sm:!gap-2 sm:!px-5"
           >
-            <UserPlus className="h-4 w-4" strokeWidth={2.5} />
-            <span>Criar conta</span>
+            Criar conta
           </GlassButton>
         </div>
       </div>
@@ -202,7 +206,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
 
     <main className="relative z-10">
       <section id="inicio" className="mx-auto grid w-full max-w-7xl items-center gap-12 px-4 pb-20 pt-14 sm:px-6 sm:pt-20 lg:grid-cols-[1.02fr_.98fr] lg:px-8 lg:pb-28 lg:pt-24">
-        <div className="max-w-2xl animate-riseIn">
+        <div className="min-w-0 max-w-2xl animate-riseIn">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[var(--public-border)] bg-[var(--public-surface)] px-3.5 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--public-text)]">
             <Sparkles className="h-3.5 w-3.5 text-[var(--public-accent-text)]" strokeWidth={2.25} />
             Conheça o AgendAI
@@ -214,15 +218,17 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
             Da primeira reserva ao próximo retorno: agenda, clientes, comandas, assinaturas e campanhas em um só sistema para sua barbearia ou salão de beleza.
           </p>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <GlassButton
               type="button"
               onClick={onRegister}
               material="tinted"
               size="lg"
-              className="!h-auto !min-h-[52px] !gap-2 !rounded-2xl bg-[var(--public-accent)] !px-6 !py-3.5 !text-sm !font-black text-[var(--public-accent-contrast)] transition hover:brightness-105"
+              icon={<ArrowRight className="h-4 w-4" strokeWidth={2.5} />}
+              iconPosition="end"
+              className="!h-auto !min-h-[52px] !gap-2 !rounded-full bg-[var(--public-accent)] !px-6 !py-3.5 !text-sm !font-black text-[var(--public-accent-contrast)] transition hover:brightness-105"
             >
-              Começar grátis <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
+              Começar grátis
             </GlassButton>
             <GlassButton
               key={`hero-directory-${appThemeMode}`}
@@ -230,11 +236,11 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
               material="clear"
               tint={0.72}
               size="lg"
-              className="!h-auto !min-h-[52px] !gap-2 !rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] !px-6 !py-3.5 !text-sm !font-bold text-[var(--public-text)] transition hover:bg-[var(--app-support-soft)]"
+              icon={<MapPin className="h-4 w-4" strokeWidth={2.25} />}
+              iconPosition="end"
+              className="!h-auto !min-h-[52px] !gap-2 !rounded-full border border-[var(--public-border)] bg-[var(--public-surface)] !px-6 !py-3.5 !text-sm !font-bold text-[var(--public-text)] transition hover:bg-[var(--app-support-soft)]"
             >
-              <a href="/barbearias">
-                Encontrar barbearias e salões <MapPin className="h-4 w-4" strokeWidth={2.25} />
-              </a>
+              <a href="/barbearias">Encontrar barbearias e salões</a>
             </GlassButton>
             <GlassButton
               key={`hero-login-${appThemeMode}`}
@@ -243,7 +249,7 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
               material="clear"
               tint={0.55}
               size="lg"
-              className="!h-auto !min-h-[52px] !gap-2 !rounded-2xl border border-[var(--public-border)] bg-transparent !px-6 !py-3.5 !text-sm !font-bold text-[var(--public-text)] transition hover:bg-[var(--public-surface)]"
+              className="!h-auto !min-h-[52px] !gap-2 !rounded-full border border-[var(--public-border)] bg-transparent !px-6 !py-3.5 !text-sm !font-bold text-[var(--public-text)] transition hover:bg-[var(--public-surface)]"
             >
               Já tenho uma conta
             </GlassButton>
@@ -347,9 +353,11 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
                 onClick={onRegister}
                 material="tinted"
                 size="lg"
-                className="mt-6 !h-auto !min-h-12 !gap-2 !rounded-[14px] bg-[var(--public-accent)] !px-5 !py-3 !text-sm !font-black text-[var(--public-accent-contrast)] transition hover:brightness-105"
+                icon={<ArrowRight className="h-4 w-4" strokeWidth={2.5} />}
+                iconPosition="end"
+                className="mt-6 !h-auto !min-h-12 !gap-2 !rounded-full bg-[var(--public-accent)] !px-5 !py-3 !text-sm !font-black text-[var(--public-accent-contrast)] transition hover:brightness-105"
               >
-                Cadastrar meu negócio <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
+                Cadastrar meu negócio
               </GlassButton>
             </div>
             <div className="space-y-3">
@@ -422,11 +430,11 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
               </div>
             </div>
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-              <GlassButton type="button" onClick={onRegister} material="tinted" size="lg" className="!h-auto !min-h-12 !gap-2 !rounded-2xl bg-[var(--public-accent)] !px-6 !text-sm !font-black text-[var(--public-accent-contrast)] transition hover:brightness-105">
-                Criar conta agora <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
+              <GlassButton type="button" onClick={onRegister} material="tinted" size="lg" icon={<ArrowRight className="h-4 w-4" strokeWidth={2.5} />} iconPosition="end" className="!h-auto !min-h-12 !gap-2 !rounded-full bg-[var(--public-accent)] !px-6 !text-sm !font-black text-[var(--public-accent-contrast)] transition hover:brightness-105">
+                Criar conta agora
               </GlassButton>
-              <GlassButton key={`cta-login-${appThemeMode}`} type="button" onClick={onLogin} material="clear" tint={0.72} size="lg" className="!h-auto !min-h-12 !gap-2 !rounded-2xl border border-[var(--public-border)] bg-[var(--public-page-bg)] !px-6 !text-sm !font-bold text-[var(--public-text)] transition hover:bg-[var(--app-support-soft)]">
-                <LogIn className="h-4 w-4" strokeWidth={2.25} /> Entrar no painel
+              <GlassButton key={`cta-login-${appThemeMode}`} type="button" onClick={onLogin} material="clear" tint={0.72} size="lg" icon={<LogIn className="h-4 w-4" strokeWidth={2.25} />} iconPosition="start" className="!h-auto !min-h-12 !gap-2 !rounded-full border border-[var(--public-border)] bg-[var(--public-page-bg)] !px-6 !text-sm !font-bold text-[var(--public-text)] transition hover:bg-[var(--app-support-soft)]">
+                Entrar no painel
               </GlassButton>
             </div>
           </div>

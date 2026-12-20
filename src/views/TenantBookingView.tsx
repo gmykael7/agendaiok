@@ -1178,8 +1178,9 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                       type="button"
                       material="tinted"
                       size="md"
+                      pull={false}
                       onClick={() => document.getElementById('product-checkout-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                      className="!h-auto !min-h-[40px] !px-4 !rounded-[10px] bg-[var(--brand-color)] text-[var(--brand-contrast-color)] !text-xs !font-black shrink-0"
+                      className="!h-auto !min-h-[40px] !px-4 !rounded-full bg-[var(--brand-color)] text-[var(--brand-contrast-color)] !text-xs !font-black shrink-0"
                     >
                       Finalizar pedido
                     </GlassButton>
@@ -1205,7 +1206,8 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                     type="submit"
                     material="tinted"
                     size="md"
-                    className="!h-auto !min-h-11 w-full !rounded-[12px] bg-[var(--brand-color)] !py-3 !text-xs !font-black text-[var(--brand-contrast-color)] hover:brightness-105"
+                    pull={false}
+                    className="!h-auto !min-h-11 w-full !rounded-full bg-[var(--brand-color)] !py-3 !text-xs !font-black text-[var(--brand-contrast-color)] hover:brightness-105"
                   >
                     {isSubmittingProductOrder ? 'Preparando pedido...' : org.infinitepay_handle ? 'Pagar com InfinitePay' : `Enviar pedido ${term.prepositionAAo}`}
                   </GlassButton>
