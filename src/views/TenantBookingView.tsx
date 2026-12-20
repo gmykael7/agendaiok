@@ -27,6 +27,9 @@ import { gsap, MOTION_ALLOWED_QUERY, useGSAP } from '../utils/motion';
 import type { AppThemeMode } from '../config/theme';
 import { RecurringClientScheduleWidget } from '../components/public/RecurringClientScheduleWidget';
 import { getBusinessTerminology } from '../utils/businessType';
+import { BackToTopButton } from '../components/common/BackToTopButton';
+import { GlassButton, GlassCard } from '../components/liquid-glass';
+import { scrollPageToTop, shouldIgnoreHeaderScrollTap } from '../utils/scrollTop';
 
 interface TenantBookingViewProps {
   org: Organization;
@@ -144,11 +147,20 @@ const BookingProgressStepper: React.FC<{
   currentStep: number;
   maxReachableStep: number;
   onSelectStep: (step: 1 | 2 | 3 | 4 | 5) => void;
+  onTopTap?: () => void;
   stepLabels?: string[];
-}> = ({ currentStep, maxReachableStep, onSelectStep, stepLabels = DEFAULT_BOOKING_STEP_LABELS }) => {
+}> = ({ currentStep, maxReachableStep, onSelectStep, onTopTap, stepLabels = DEFAULT_BOOKING_STEP_LABELS }) => {
   return (
-    <div
-      className="booking-progress-stepper sticky top-2 z-20 mb-1 select-none rounded-[16px] border border-[rgb(255_255_255_/_0.12)] bg-[#121B2E]/95 px-3 py-2.5 backdrop-blur-md shadow-sm"
+    <GlassCard
+      material="clear"
+      tint={0.74}
+      blur={6}
+      onClick={(event) => {
+        if (!shouldIgnoreHeaderScrollTap(event.target, event.currentTarget)) {
+          onTopTap?.();
+        }
+      }}
+      className="booking-progress-stepper sticky top-2 z-20 mb-1 select-none !rounded-[16px] border border-[rgb(255_255_255_/_0.12)] bg-[#121B2E]/95 px-3 py-2.5 backdrop-blur-md shadow-sm"
       role="group"
       aria-label={`Etapa ${currentStep} de ${stepLabels.length}: ${stepLabels[currentStep - 1]}`}
     >
@@ -203,7 +215,7 @@ const BookingProgressStepper: React.FC<{
           );
         })}
       </div>
-    </div>
+    </GlassCard>
   );
 };
 
@@ -1009,7 +1021,14 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
         )}
 
         <div data-booking-shell className="booking-card-shell bg-[#121B2E] border border-slate-800 rounded-3xl overflow-hidden shadow-2xl">
-          <header className="booking-mobile-header support-surface-block">
+          <header
+            onClick={(event) => {
+              if (!shouldIgnoreHeaderScrollTap(event.target, event.currentTarget)) {
+                scrollPageToTop(bookingRootRef.current?.closest('.admin-scroll-content'));
+              }
+            }}
+            className="booking-mobile-header support-surface-block"
+          >
             {/* VITRINE DO ESTABELECIMENTO */}
           <div className="booking-showcase-header booking-reference-showcase border-b border-[rgb(255_255_255/0.12)] bg-[var(--app-support-surface)]">
             <div className="relative px-5 sm:px-7 lg:px-10 py-5 sm:py-6 bg-transparent">
@@ -1145,19 +1164,26 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                 </div>
 
                 {productCartItems.length > 0 && (
-                  <div className="xl:hidden sticky bottom-3 z-20 rounded-[16px] border border-[rgb(255_255_255_/_0.14)] bg-[#0B1120]/95 backdrop-blur-md px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-xl">
+                  <GlassCard
+                    material="clear"
+                    tint={0.72}
+                    blur={6}
+                    className="xl:hidden sticky bottom-3 z-20 !rounded-[16px] border border-[rgb(255_255_255_/_0.14)] bg-[#0B1120]/95 backdrop-blur-md px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-xl"
+                  >
                     <div className="min-w-0">
                       <p className="text-[11px] font-bold text-slate-300">{productCartCount} {productCartCount === 1 ? 'item' : 'itens'} no carrinho</p>
                       <p className="text-sm font-black text-emerald-300 font-mono">R$ {productCartTotal.toFixed(2)}</p>
                     </div>
-                    <button
+                    <GlassButton
                       type="button"
+                      material="tinted"
+                      size="md"
                       onClick={() => document.getElementById('product-checkout-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-                      className="min-h-[40px] px-4 rounded-[10px] bg-[var(--brand-color)] text-[var(--brand-contrast-color)] text-xs font-black shrink-0"
+                      className="!h-auto !min-h-[40px] !px-4 !rounded-[10px] bg-[var(--brand-color)] text-[var(--brand-contrast-color)] !text-xs !font-black shrink-0"
                     >
                       Finalizar pedido
-                    </button>
-                  </div>
+                    </GlassButton>
+                  </GlassCard>
                 )}
 
                 <form id="product-checkout-form" onSubmit={submitProductOrder} aria-labelledby="product-checkout-title" className="rounded-[20px] border border-[rgb(255_255_255_/_0.12)] bg-slate-950/45 p-4 h-fit space-y-3 xl:sticky xl:top-4">
@@ -1174,7 +1200,15 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                   </div>
                   {org.pix_key && <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-3 text-[10px] text-slate-300"><strong className="text-emerald-300 block">Pagamento via Pix disponível</strong>{org.pix_key}</div>}
                   <TurnstileWidget ref={productTurnstileRef} action="product_order" onTokenChange={handleProductTurnstileToken} />
-                  <button disabled={!productCartItems.length || isSubmittingProductOrder} type="submit" className="min-h-11 w-full rounded-[12px] bg-[var(--brand-color)] py-3 text-xs font-black text-[var(--brand-contrast-color)] hover:brightness-105 disabled:opacity-40">{isSubmittingProductOrder ? 'Preparando pedido...' : org.infinitepay_handle ? 'Pagar com InfinitePay' : `Enviar pedido ${term.prepositionAAo}`}</button>
+                  <GlassButton
+                    disabled={!productCartItems.length || isSubmittingProductOrder}
+                    type="submit"
+                    material="tinted"
+                    size="md"
+                    className="!h-auto !min-h-11 w-full !rounded-[12px] bg-[var(--brand-color)] !py-3 !text-xs !font-black text-[var(--brand-contrast-color)] hover:brightness-105"
+                  >
+                    {isSubmittingProductOrder ? 'Preparando pedido...' : org.infinitepay_handle ? 'Pagar com InfinitePay' : `Enviar pedido ${term.prepositionAAo}`}
+                  </GlassButton>
                   <p className="text-[9px] text-center text-slate-500">O pedido entra no painel como pendente e os itens ficam reservados no estoque.</p>
                 </form>
               </div>
@@ -1401,6 +1435,7 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
                 currentStep={step}
                 maxReachableStep={maxReachableStep}
                 onSelectStep={goToStep}
+                onTopTap={() => scrollPageToTop(bookingRootRef.current?.closest('.admin-scroll-content'))}
                 stepLabels={bookingStepLabels}
               />
 
@@ -2253,6 +2288,12 @@ export const TenantBookingView: React.FC<TenantBookingViewProps> = ({
           </footer>
         </div>
       </div>
+
+      {isStandalone && (
+        <BackToTopButton
+          className={publicMode === 'products' && productCartItems.length > 0 ? 'bottom-[max(5.5rem,calc(4.5rem+env(safe-area-inset-bottom)))] xl:bottom-[max(1.25rem,env(safe-area-inset-bottom))]' : ''}
+        />
+      )}
 
       {showWaitlistModal && (
         <Suspense fallback={null}>

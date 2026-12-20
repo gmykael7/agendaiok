@@ -17,6 +17,7 @@ import { WhatsAppActionsModal } from '../components/common/WhatsAppActionsModal'
 import { AppTour } from '../components/common/AppTour';
 import { MakeRecurringModal } from '../components/recurring/MakeRecurringModal';
 import { getBusinessTerminology } from '../utils/businessType';
+import { GlassButton, GlassCard } from '../components/liquid-glass';
 
 interface DashboardViewProps {
   appointments: Appointment[];
@@ -322,27 +323,40 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <p className="text-xs sm:text-sm font-medium leading-relaxed">{formattedDate} · Resumo {term.isSalon ? 'do seu salão' : 'da sua barbearia'} hoje.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <button onClick={handleCopyPublicLink} className="inline-flex min-h-11 items-center gap-1.5 px-3 sm:px-3.5 rounded-[12px] text-xs font-semibold transition-all shrink-0 active:scale-95" title="Copiar link de agendamento do cliente">
+            <GlassButton
+              onClick={handleCopyPublicLink}
+              material="clear"
+              tint={0.62}
+              size="md"
+              className="!h-auto !min-h-11 !gap-1.5 !px-3 sm:!px-3.5 !rounded-[12px] !text-xs !font-semibold shrink-0"
+              title="Copiar link de agendamento do cliente"
+            >
               <span className="icon-swap" aria-hidden="true">
                 <Check className="w-3.5 h-3.5" strokeWidth={2.5} aria-hidden={!copiedLink} />
                 <Share2 className="w-3.5 h-3.5" strokeWidth={2} aria-hidden={copiedLink} />
               </span>
               {copiedLink ? 'Link copiado!' : 'Link Cliente'}
-            </button>
-            <button onClick={() => onNavigateToAgenda()} className="inline-flex min-h-11 items-center gap-1.5 px-3 sm:px-3.5 rounded-[12px] text-xs font-semibold transition-all shrink-0 active:scale-95">
+            </GlassButton>
+            <GlassButton
+              onClick={() => onNavigateToAgenda()}
+              material="clear"
+              tint={0.62}
+              size="md"
+              className="!h-auto !min-h-11 !gap-1.5 !px-3 sm:!px-3.5 !rounded-[12px] !text-xs !font-semibold shrink-0"
+            >
               <Calendar className="w-3.5 h-3.5" strokeWidth={2} /> Ver agenda
-            </button>
+            </GlassButton>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-2.5 sm:gap-3 mt-4 sm:mt-6">
-          <div className="dashboard-welcome-stat rounded-[12px] p-3 sm:p-4">
+          <GlassCard material="clear" tint={0.68} blur={4} className="dashboard-welcome-stat !rounded-[12px] p-3 sm:p-4">
             <p className="text-[10px] sm:text-[11px] font-bold tracking-widest uppercase">Agendados hoje</p>
             <p className="text-2xl sm:text-3xl font-black mt-1">{todayScheduled.length}</p>
-          </div>
-          <div className="dashboard-welcome-stat rounded-[12px] p-3 sm:p-4">
+          </GlassCard>
+          <GlassCard material="clear" tint={0.68} blur={4} className="dashboard-welcome-stat !rounded-[12px] p-3 sm:p-4">
             <p className="text-[10px] sm:text-[11px] font-bold tracking-widest uppercase">Próximo cliente</p>
             {proximoCliente ? <p className="text-sm sm:text-base font-bold mt-1 truncate">{proximoCliente.date && proximoCliente.date !== todayStr ? `${proximoCliente.date.split('-').reverse().slice(0, 2).join('/')} · ` : ''}{proximoCliente.start_time} · {proximoCliente.client_name}</p> : <p className="text-sm sm:text-base font-bold mt-1">Agenda livre</p>}
-          </div>
+          </GlassCard>
         </div>
       </div>
 
@@ -353,7 +367,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <h3 className="mt-1 text-base font-bold text-[var(--app-text-primary)] sm:text-lg">Conheça sua operação em poucos passos</h3>
             <p className="mt-1 text-sm leading-relaxed text-[var(--app-text-muted)]">Agenda, equipe, serviços, atendimentos e resultados.</p>
           </div>
-          <button type="button" onClick={() => setShowTour(true)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-[12px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] px-4 text-sm font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-support-soft)]">Abrir tour <ArrowRight className="h-4 w-4" strokeWidth={2.25} /></button>
+          <GlassButton
+            type="button"
+            onClick={() => setShowTour(true)}
+            material="clear"
+            tint={0.72}
+            size="md"
+            className="!h-auto !min-h-11 shrink-0 !gap-2 !rounded-[12px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] !px-4 !text-sm !font-semibold text-[var(--app-text-primary)] transition-colors hover:bg-[var(--app-support-soft)]"
+          >
+            Abrir tour <ArrowRight className="h-4 w-4" strokeWidth={2.25} />
+          </GlassButton>
         </div>
       </div>}
 
@@ -422,13 +445,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            <button
+            <GlassButton
               onClick={openNewAppointment}
-              className="min-h-11 px-3.5 sm:px-4 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] font-bold rounded-[12px] text-xs sm:text-sm flex items-center gap-2 transition-all active:scale-95 whitespace-nowrap"
+              material="tinted"
+              size="md"
+              className="!h-auto !min-h-11 !px-3.5 sm:!px-4 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] !font-bold !rounded-[12px] !text-xs sm:!text-sm !gap-2 whitespace-nowrap"
             >
               <Plus className="w-4 h-4" strokeWidth={2.5} />
               <span>Novo atendimento</span>
-            </button>
+            </GlassButton>
           </div>
         </div>
 

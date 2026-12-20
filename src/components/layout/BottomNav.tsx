@@ -10,6 +10,7 @@ import {
 import { TabType, StaffPermissions } from '../../types';
 import { gsap } from 'gsap';
 import { motionAllowed } from '../../utils/motionPref';
+import { GlassCard } from '../liquid-glass';
 
 interface BottomNavProps {
   currentTab: TabType;
@@ -35,7 +36,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   const pillRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const isFirstMount = useRef(true);
-
   const visibleItems = useMemo(() => {
     if (!permissions) return menuItems;
     return menuItems.filter((item) => {
@@ -122,36 +122,16 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       return;
     }
 
-    // Alongamento proporcional ao deslocamento:
-    // saltos curtos (~50px) esticam suavemente (~1.12x), saltos longos (~250px) chegam a ~1.26x
-    const maxStretch = Math.min(1.26, 1.08 + (distance / 320) * 0.18);
-
-    // Cancela o tween anterior para redirecionar suavemente da posição atual (toques rápidos)
+    // Cancela o tween anterior para redirecionar sem pulso ou elasticidade.
     gsap.killTweensOf(pill);
 
-    // 1. Deslocamento até o novo ícone em 400ms (350-450ms)
+    // Deslocamento direto até o novo ícone.
     gsap.to(pill, {
       x: targetX,
       opacity: 1,
-      duration: 0.4,
-      ease: 'power3.out',
-      overwrite: 'auto',
-    });
-
-    // 2. Alongamento horizontal durante o voo e mola suave ao chegar (sem oscilação excessiva)
-    gsap.to(pill, {
-      keyframes: [
-        {
-          scaleX: maxStretch,
-          duration: 0.16,
-          ease: 'power2.out',
-        },
-        {
-          scaleX: 1,
-          duration: 0.24,
-          ease: 'back.out(1.5)',
-        },
-      ],
+      scaleX: 1,
+      duration: 0.2,
+      ease: 'power2.out',
       overwrite: 'auto',
     });
   }, [activeIndex]);
@@ -182,8 +162,11 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       style={{ bottom: 'max(0.75rem, env(safe-area-inset-bottom, 0.75rem))' }}
       aria-label="Navegação inferior"
     >
-      <div
-        className="app-bottom-nav-bar pointer-events-auto relative grid p-1 rounded-full items-center"
+      <GlassCard
+        material="clear"
+        tint={0.72}
+        blur={6}
+        className="app-bottom-nav-bar pointer-events-auto relative grid p-1 !rounded-full items-center"
         style={{
           gridTemplateColumns: `repeat(${visibleItems.length}, minmax(0, 1fr))`,
         }}
@@ -192,7 +175,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
         <div
           ref={pillRef}
           aria-hidden="true"
-          className="app-bottom-nav-sliding-pill absolute top-1 bottom-1 left-0 rounded-full pointer-events-none opacity-0"
+          className="app-bottom-nav-sliding-pill absolute top-1 bottom-1 left-0 z-[1] rounded-full pointer-events-none opacity-0"
         />
 
         {/* Itens de navegação com ícones fixos */}
@@ -244,7 +227,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             </button>
           );
         })}
-      </div>
+      </GlassCard>
     </nav>
   );
 };

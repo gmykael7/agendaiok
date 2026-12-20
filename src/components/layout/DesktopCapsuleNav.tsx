@@ -23,6 +23,7 @@ import { BrandLogo } from '../common/BrandLogo';
 import { getClientBookingUrl } from '../../config/urls';
 import { appConfirm } from '../common/ConfirmDialog';
 import { getBusinessTerminology } from '../../utils/businessType';
+import { GlassButton, GlassLayer } from '../liquid-glass';
 
 interface DesktopCapsuleNavProps {
   currentTab: TabType;
@@ -99,6 +100,7 @@ export const DesktopCapsuleNav: React.FC<DesktopCapsuleNavProps> = ({
               <button
                 key={item.id}
                 type="button"
+                data-glass-host={isActive ? '' : undefined}
                 onClick={() => setCurrentTab(item.id)}
                 aria-current={isActive ? 'page' : undefined}
                 aria-label={item.label}
@@ -108,6 +110,7 @@ export const DesktopCapsuleNav: React.FC<DesktopCapsuleNavProps> = ({
                     : 'border-transparent text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)] hover:bg-[var(--app-support-soft)]'
                 }`}
               >
+                {isActive && <GlassLayer material="clear" tint={0.75} blur={3} swell={false} />}
                 <div
                   className="relative flex items-center justify-center"
                 >
@@ -134,16 +137,24 @@ export const DesktopCapsuleNav: React.FC<DesktopCapsuleNavProps> = ({
       {/* RODAPÉ: Ações Rápidas (Página do Cliente, Expandir Menu, Sair) */}
       <div className="shrink-0 flex flex-col gap-1 pt-3 px-1 border-t border-[var(--app-border-color)] w-full">
         {publicPageUrl && (
-          <a
-            href={publicPageUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="group relative min-h-11 px-3 rounded-[12px] bg-[var(--app-support-soft)] border border-[var(--app-border-color)] text-[var(--app-text-primary)] flex items-center gap-3 transition-colors hover:brightness-95 active:scale-[0.98]"
-            aria-label="Abrir página pública do cliente"
+          <GlassButton
+            asChild
+            material="clear"
+            tint={0.7}
+            size="md"
+            className="group relative !h-auto !min-h-11 w-full !justify-start !px-3 !rounded-[12px] bg-[var(--app-support-soft)] border border-[var(--app-border-color)] text-[var(--app-text-primary)] !gap-3 transition-colors hover:brightness-95"
           >
-            <Smartphone className="w-4 h-4 text-[var(--brand-accent-text)]" strokeWidth={2.25} />
-            <span className="text-xs font-semibold">Página do cliente</span><ArrowUpRight className="w-3.5 h-3.5 ml-auto opacity-70" strokeWidth={2.25} />
-          </a>
+            <a
+              href={publicPageUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Abrir página pública do cliente"
+            >
+              <Smartphone className="w-4 h-4 text-[var(--brand-accent-text)]" strokeWidth={2.25} />
+              <span className="text-xs font-semibold">Página do cliente</span>
+              <ArrowUpRight className="w-3.5 h-3.5 ml-auto opacity-70" strokeWidth={2.25} />
+            </a>
+          </GlassButton>
         )}
 
         {/* Botão de Sair do Sistema */}

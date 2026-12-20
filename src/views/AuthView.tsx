@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Building2, LogIn, UserPlus, Lock, Mail, Phone, User, Loader2, AlertCircle, Sparkles, Eye, EyeOff, Scissors } from 'lucide-react';
-import { BrandLogo } from '../components/common/BrandLogo';
-import { AgencyCredit } from '../components/common/AgencyCredit';
+import { ArrowLeft, Loader2, AlertCircle, Sparkles, Eye, EyeOff, Scissors } from 'lucide-react';
 import { BusinessType, Organization } from '../types';
 import { INITIAL_SERVICES } from '../data/mockData';
 import { CloudSyncPayload, loginBarbershop, registerBarbershop } from '../services/cloudSync';
@@ -9,6 +7,8 @@ import { getPublicAppOrigin } from '../config/urls';
 import { TEAM_PLAN_PRICE_LABEL } from '../utils/tenantPlan';
 import { formatPhoneBR } from '../utils/whatsapp';
 import { BUSINESS_TYPE_OPTIONS, buildSalonInitialServices, getBusinessTerminology } from '../utils/businessType';
+import { BrandLogo } from '../components/common/BrandLogo';
+import { GlassButton, GlassCard } from '../components/liquid-glass';
 
 interface AuthViewProps {
   onLogin: (data: CloudSyncPayload) => void;
@@ -248,40 +248,58 @@ export const AuthView: React.FC<AuthViewProps> = ({
   };
 
   return (
-    <div className="auth-view w-full max-w-md mx-auto py-4 sm:py-10 animate-fadeIn px-2 sm:px-0">
-      <div className="relative bg-[var(--app-surface-color)] border border-[var(--app-border-color)] rounded-[24px] p-5 sm:p-8 space-y-5 sm:space-y-6">
-        {onBack && (
-          <button
-            type="button"
-            onClick={onBack}
-            className="absolute left-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--app-border-color)] bg-[var(--app-surface-dark)] text-[var(--app-text-muted)] transition hover:text-[var(--app-text-primary)] sm:left-5 sm:top-5 min-w-[44px] min-h-[44px]"
-            aria-label="Voltar para a apresentação do AgendAI"
-            title="Voltar"
-          >
-            <ArrowLeft className="h-4 w-4" strokeWidth={2} />
-          </button>
-        )}
-        <div className="text-center space-y-2">
-          <div className="auth-brand-logo w-20 h-20 bg-white rounded-full overflow-hidden flex items-center justify-center mx-auto border border-[var(--app-border-color)] p-2" aria-label="AgendAI">
-            <BrandLogo variant="mark" className="w-full h-full" />
-          </div>
-          <h1 className="pt-1 text-xl font-bold text-[var(--app-text-primary)]">{mode === 'login' ? 'Acesse seu painel' : 'Crie sua conta'}</h1>
-          <p className="text-sm text-[var(--app-text-muted)]">{mode === 'login' ? 'Entre para organizar sua operação.' : `Comece grátis com 1 ${term.professionalSingularLower}.`}</p>
+    <div className="auth-view w-full max-w-[440px] mx-auto py-4 sm:py-8 px-2 sm:px-0">
+      <GlassCard
+        material="clear"
+        tint={0.84}
+        blur={4}
+        className="bg-[var(--app-surface-color)] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] !rounded-[24px] p-5 sm:p-7 space-y-5"
+      >
+        <div className="flex items-center justify-between gap-3">
+          <BrandLogo variant="full" className="h-7 w-auto" />
+          {onBack && (
+            <GlassButton
+              type="button"
+              onClick={onBack}
+              material="clear"
+              tint={0.7}
+              size="sm"
+              className="!h-auto !min-h-[36px] !gap-1.5 !rounded-[10px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[var(--app-surface-dark)] !px-3 !text-xs !font-medium text-[var(--app-text-muted)] transition-colors hover:text-[var(--app-text-primary)]"
+              aria-label="Voltar para a apresentação do AgendAI"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={2} />
+              <span>Voltar</span>
+            </GlassButton>
+          )}
         </div>
 
-        <div className="grid grid-cols-2 gap-1 rounded-[14px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[var(--app-surface-dark)] p-1" role="tablist" aria-label="Alternar entre entrar e criar conta">
+        <div className="space-y-1">
+          <h1 className="text-[22px] leading-tight font-bold tracking-[-0.025em] text-[var(--app-text-primary)]">
+            {mode === 'login' ? 'Entrar no AgendAI' : 'Criar conta'}
+          </h1>
+          <p className="text-[13px] leading-relaxed text-[var(--app-text-muted)]">
+            {mode === 'login'
+              ? 'Use o e-mail e a senha do seu estabelecimento.'
+              : `Grátis para 1 ${term.professionalSingularLower}, sem prazo de teste. Equipe por ${TEAM_PLAN_PRICE_LABEL}.`}
+          </p>
+        </div>
+
+        <div
+          className="grid grid-cols-2 gap-1 rounded-[14px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[var(--app-surface-dark)] p-1"
+          role="tablist"
+          aria-label="Alternar entre entrar e criar conta"
+        >
           <button
             type="button"
             role="tab"
             aria-selected={mode === 'login'}
             onClick={() => { setMode('login'); setRegisterError(''); }}
-            className={`min-h-[40px] rounded-[10px] text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+            className={`min-h-[38px] rounded-[10px] text-xs font-semibold transition-colors flex items-center justify-center ${
               mode === 'login'
-                ? 'bg-[var(--brand-color)] text-[var(--brand-contrast-color)] shadow-sm'
+                ? 'bg-[var(--brand-color)] text-[var(--brand-contrast-color)]'
                 : 'text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
             }`}
           >
-            <LogIn className="w-3.5 h-3.5" strokeWidth={2.25} />
             Entrar
           </button>
           <button
@@ -289,24 +307,24 @@ export const AuthView: React.FC<AuthViewProps> = ({
             role="tab"
             aria-selected={mode === 'register'}
             onClick={() => { setMode('register'); setLoginError(''); }}
-            className={`min-h-[40px] rounded-[10px] text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+            className={`min-h-[38px] rounded-[10px] text-xs font-semibold transition-colors flex items-center justify-center ${
               mode === 'register'
-                ? 'bg-[var(--brand-color)] text-[var(--brand-contrast-color)] shadow-sm'
+                ? 'bg-[var(--brand-color)] text-[var(--brand-contrast-color)]'
                 : 'text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
             }`}
           >
-            <UserPlus className="w-3.5 h-3.5" strokeWidth={2.25} />
             Criar conta
           </button>
         </div>
 
         {mode === 'login' ? (
-          <form onSubmit={handleLoginSubmit} className="space-y-4 animate-fadeIn">
-            <div>
-              <label htmlFor="auth-field-1" className="block text-xs font-semibold text-[var(--app-text-primary)] mb-1.5 flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-[var(--app-text-muted)]" strokeWidth={2} /> E-mail Cadastrado *
+          <form onSubmit={handleLoginSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="auth-field-1" className="block text-xs font-medium text-[var(--app-text-primary)]">
+                E-mail
               </label>
-              <input id="auth-field-1"
+              <input
+                id="auth-field-1"
                 type="email"
                 required
                 name="email"
@@ -314,101 +332,92 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 placeholder="seu-email@exemplo.com"
-                className="w-full bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] rounded-[12px] px-4 py-3 text-sm text-[var(--app-text-primary)] focus:border-[var(--brand-color)] focus:outline-none"
+                className="w-full h-11 bg-[var(--app-surface-dark)] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] rounded-[12px] px-3.5 text-sm text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)]/70 focus:border-[var(--brand-color)] focus:outline-none"
               />
             </div>
 
-            <div>
-              <div className="flex items-center justify-between gap-2 mb-1.5">
-                <label htmlFor="auth-field-2" className="text-xs font-semibold text-[var(--app-text-primary)] flex items-center gap-1.5">
-                  <Lock className="w-3.5 h-3.5 text-[var(--app-text-muted)]" strokeWidth={2} /> Senha *
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="auth-field-2" className="text-xs font-medium text-[var(--app-text-primary)]">
+                  Senha
                 </label>
                 <button
                   type="button"
                   onClick={() => setShowForgotHelp((prev) => !prev)}
-                  className="text-[11px] font-semibold text-[var(--brand-accent-text)] hover:underline"
+                  className="text-xs font-medium text-[var(--brand-accent-text)] hover:underline underline-offset-4"
                 >
                   Esqueci minha senha
                 </button>
               </div>
               <div className="relative">
-                <input id="auth-field-2"
+                <input
+                  id="auth-field-2"
                   type={showLoginPassword ? 'text' : 'password'}
                   required
                   name="password"
                   autoComplete="current-password"
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] rounded-[12px] pl-4 pr-11 py-3 text-sm text-[var(--app-text-primary)] focus:border-[var(--brand-color)] focus:outline-none"
+                  placeholder="Sua senha"
+                  className="w-full h-11 bg-[var(--app-surface-dark)] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] rounded-[12px] pl-3.5 pr-11 text-sm text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)]/70 focus:border-[var(--brand-color)] focus:outline-none"
                 />
                 <button
                   type="button"
                   aria-label={showLoginPassword ? 'Ocultar senha' : 'Mostrar senha'}
                   onClick={() => setShowLoginPassword((prev) => !prev)}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)] transition-colors"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)] transition-colors"
                 >
-                  {showLoginPassword ? <EyeOff className="w-4 h-4" strokeWidth={2} /> : <Eye className="w-4 h-4" strokeWidth={2} />}
+                  <span className="relative w-4 h-4 flex items-center justify-center">
+                    <Eye
+                      className={`w-4 h-4 absolute transition-[opacity,filter] duration-200 motion-reduce:transition-none ${
+                        showLoginPassword ? 'opacity-0 blur-[4px]' : 'opacity-100 blur-0'
+                      }`}
+                      strokeWidth={1.75}
+                    />
+                    <EyeOff
+                      className={`w-4 h-4 absolute transition-[opacity,filter] duration-200 motion-reduce:transition-none ${
+                        showLoginPassword ? 'opacity-100 blur-0' : 'opacity-0 blur-[4px]'
+                      }`}
+                      strokeWidth={1.75}
+                    />
+                  </span>
                 </button>
               </div>
               {showForgotHelp && (
-                <div className="mt-2 rounded-[10px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[var(--app-support-soft)] px-3 py-2.5 text-[11px] text-[var(--app-text-secondary)] leading-relaxed animate-fadeIn">
-                  Para redefinir sua senha com segurança, solicite a atualização junto ao suporte/administrador do AgendAI informando o e-mail cadastrado.
+                <div className="mt-2 rounded-[10px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[var(--app-support-soft)] px-3 py-2.5 text-xs text-[var(--app-text-muted)] leading-relaxed">
+                  Para redefinir sua senha, entre em contato com o suporte do AgendAI informando o e-mail cadastrado.
                 </div>
               )}
             </div>
 
             {loginError && (
-              <div role="alert" className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-[12px] text-rose-400 text-xs flex items-start gap-2 animate-fadeIn">
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <div role="alert" className="p-3 bg-rose-500/10 border border-rose-500/25 rounded-[12px] text-rose-400 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" strokeWidth={2} />
                 <span>{loginError}</span>
               </div>
             )}
 
-            <button
+            <GlassButton
               type="submit"
               disabled={isLoadingCloud}
-              className="w-full py-3.5 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] font-bold rounded-[12px] text-sm transition-all flex items-center justify-center gap-2 active:scale-[0.98] disabled:opacity-50"
+              material="tinted"
+              size="md"
+              className="w-full !h-11 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] !font-bold !rounded-[12px] !text-sm !gap-2"
             >
               {isLoadingCloud ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Verificando Credenciais...</span>
+                  <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2.25} />
+                  <span>Entrando...</span>
                 </>
               ) : (
-                <>
-                  <LogIn className="w-4 h-4" strokeWidth={2.5} />
-                  <span>Entrar no Painel</span>
-                </>
+                <span>Entrar</span>
               )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                window.location.href = '/?demo=1';
-              }}
-              className="w-full py-3 bg-[var(--app-support-soft)] hover:brightness-95 text-[var(--app-text-primary)] border border-[var(--app-border-color)] font-bold rounded-[12px] text-xs transition-all flex items-center justify-center gap-2"
-              title="Acessa o painel completo já logado com dados de teste"
-            >
-              <Sparkles className="w-4 h-4 text-[var(--brand-accent-text)]" strokeWidth={2.25} />
-              <span>Acessar Modo Teste / Demonstração (Já Logado)</span>
-            </button>
-            <div className="border-t border-[var(--app-border-color)] pt-4 text-center">
-              <p className="text-sm text-[var(--app-text-muted)]">Ainda não tem conta?</p>
-              <button
-                type="button"
-                onClick={() => setMode('register')}
-                className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] px-4 text-sm font-bold text-[var(--brand-accent-text)] transition hover:bg-[var(--brand-accent-soft)]"
-              >
-                <UserPlus className="h-4 w-4" strokeWidth={2.5} /> Criar conta grátis
-              </button>
-            </div>
+            </GlassButton>
           </form>
         ) : (
-          <form onSubmit={handleRegisterSubmit} className="space-y-3.5 animate-fadeIn">
-            <div>
-              <span className="block text-xs font-semibold text-[var(--app-text-primary)] mb-1.5">Tipo de estabelecimento *</span>
+          <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+            <div className="space-y-1.5">
+              <span className="block text-xs font-medium text-[var(--app-text-primary)]">Tipo de estabelecimento</span>
               <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Tipo de estabelecimento">
                 {BUSINESS_TYPE_OPTIONS.map((option) => {
                   const selected = businessType === option.id;
@@ -420,31 +429,32 @@ export const AuthView: React.FC<AuthViewProps> = ({
                       role="radio"
                       aria-checked={selected}
                       onClick={() => setBusinessType(option.id)}
-                      className={`text-left rounded-[14px] border p-3 transition-all ${
+                      className={`text-left rounded-[14px] border p-3 transition-colors ${
                         selected
                           ? 'border-[var(--brand-color)] bg-[var(--brand-accent-soft)] text-[var(--app-text-primary)]'
-                          : 'border-[var(--app-border-color)] bg-[var(--app-surface-dark)] text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
+                          : 'border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[var(--app-surface-dark)] text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)]'
                       }`}
                     >
-                      <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--app-text-primary)]">
-                        <Icon className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-[var(--brand-accent-text)]' : 'text-[var(--app-text-muted)]'}`} strokeWidth={2.25} />
+                      <span className="flex items-center gap-1.5 text-xs font-semibold text-[var(--app-text-primary)]">
+                        <Icon
+                          className={`w-3.5 h-3.5 shrink-0 ${selected ? 'text-[var(--brand-accent-text)]' : 'text-[var(--app-text-muted)]'}`}
+                          strokeWidth={2}
+                        />
                         {option.label}
                       </span>
-                      <span className="mt-1 block text-[10px] leading-snug text-[var(--app-text-muted)]">{option.description}</span>
+                      <span className="mt-1 block text-[11px] leading-snug text-[var(--app-text-muted)]">{option.description}</span>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            <p className="rounded-[12px] border border-[var(--app-border-color)] bg-[var(--app-support-soft)] p-3 text-xs leading-relaxed text-[var(--app-text-primary)]">
-              Grátis para 1 {term.professionalSingularLower}, sem prazo de teste. Com 2 ou mais {term.professionalPluralLower}, plano Equipe por {TEAM_PLAN_PRICE_LABEL} para toda a equipe.
-            </p>
-            <div>
-              <label htmlFor="auth-field-3" className="block text-xs font-semibold text-[var(--app-text-primary)] mb-1 flex items-center gap-1.5">
-                <Building2 className="w-3.5 h-3.5 text-[var(--app-text-muted)]" strokeWidth={2} /> Nome {term.prepositionDaDo} *
+            <div className="space-y-1">
+              <label htmlFor="auth-field-3" className="block text-xs font-medium text-[var(--app-text-primary)]">
+                Nome {term.prepositionDaDo}
               </label>
-              <input id="auth-field-3"
+              <input
+                id="auth-field-3"
                 type="text"
                 required
                 name="organization"
@@ -452,49 +462,54 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 value={salonName}
                 onChange={handleNameChange}
                 placeholder={businessType === 'salon' ? 'Ex: Studio Bela Forma' : 'Ex: Barbearia Dom Pedro'}
-                className="w-full bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] rounded-[12px] px-3.5 py-2.5 text-sm text-[var(--app-text-primary)] focus:border-[var(--brand-color)] focus:outline-none"
+                className="w-full h-10 bg-[var(--app-surface-dark)] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] rounded-[12px] px-3.5 text-sm text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)]/70 focus:border-[var(--brand-color)] focus:outline-none"
               />
             </div>
 
-            <div>
-              <label htmlFor="auth-field-4" className="block text-xs font-semibold text-[var(--app-text-primary)] mb-1 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-[var(--app-text-muted)]" strokeWidth={2} /> Seu Nome (Administrador) *
-              </label>
-              <input id="auth-field-4"
-                type="text"
-                required
-                name="name"
-                autoComplete="name"
-                value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
-                placeholder="Ex: Felipe Mateus"
-                className="w-full bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] rounded-[12px] px-3.5 py-2.5 text-sm text-[var(--app-text-primary)] focus:border-[var(--brand-color)] focus:outline-none"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="auth-field-4" className="block text-xs font-medium text-[var(--app-text-primary)]">
+                  Seu nome
+                </label>
+                <input
+                  id="auth-field-4"
+                  type="text"
+                  required
+                  name="name"
+                  autoComplete="name"
+                  value={ownerName}
+                  onChange={(e) => setOwnerName(e.target.value)}
+                  placeholder="Ex: Felipe Mateus"
+                  className="w-full h-10 bg-[var(--app-surface-dark)] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] rounded-[12px] px-3.5 text-sm text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)]/70 focus:border-[var(--brand-color)] focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label htmlFor="auth-field-5" className="block text-xs font-medium text-[var(--app-text-primary)]">
+                  WhatsApp
+                </label>
+                <input
+                  id="auth-field-5"
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={15}
+                  required
+                  name="tel"
+                  autoComplete="tel-national"
+                  value={phone}
+                  onChange={(e) => setPhone(formatPhoneBR(e.target.value))}
+                  placeholder="(84) 99999-0000"
+                  className="w-full h-10 bg-[var(--app-surface-dark)] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] rounded-[12px] px-3.5 text-sm text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)]/70 focus:border-[var(--brand-color)] focus:outline-none"
+                />
+              </div>
             </div>
 
-            <div>
-              <label htmlFor="auth-field-5" className="block text-xs font-semibold text-[var(--app-text-primary)] mb-1 flex items-center gap-1.5">
-                <Phone className="w-3.5 h-3.5 text-[var(--app-text-muted)]" strokeWidth={2} /> WhatsApp {term.prepositionDaDo} *
+            <div className="space-y-1">
+              <label htmlFor="auth-field-6" className="block text-xs font-medium text-[var(--app-text-primary)]">
+                E-mail de acesso
               </label>
-              <input id="auth-field-5"
-                type="tel"
-                inputMode="tel"
-                maxLength={15}
-                required
-                name="tel"
-                autoComplete="tel-national"
-                value={phone}
-                onChange={(e) => setPhone(formatPhoneBR(e.target.value))}
-                placeholder="(84) 99999-0000"
-                className="w-full bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] rounded-[12px] px-3.5 py-2.5 text-sm text-[var(--app-text-primary)] focus:border-[var(--brand-color)] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="auth-field-6" className="block text-xs font-semibold text-[var(--app-text-primary)] mb-1 flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-[var(--app-text-muted)]" strokeWidth={2} /> E-mail de Acesso *
-              </label>
-              <input id="auth-field-6"
+              <input
+                id="auth-field-6"
                 type="email"
                 required
                 name="email"
@@ -502,17 +517,18 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="seuemail@exemplo.com"
-                className="w-full bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] rounded-[12px] px-3.5 py-2.5 text-sm text-[var(--app-text-primary)] focus:border-[var(--brand-color)] focus:outline-none"
+                className="w-full h-10 bg-[var(--app-surface-dark)] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] rounded-[12px] px-3.5 text-sm text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)]/70 focus:border-[var(--brand-color)] focus:outline-none"
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label htmlFor="auth-field-7" className="block text-xs font-semibold text-[var(--app-text-primary)] mb-1 flex items-center gap-1">
-                  <Lock className="w-3.5 h-3.5 text-[var(--app-text-muted)]" strokeWidth={2} /> Senha *
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label htmlFor="auth-field-7" className="block text-xs font-medium text-[var(--app-text-primary)]">
+                  Senha
                 </label>
                 <div className="relative">
-                  <input id="auth-field-7"
+                  <input
+                    id="auth-field-7"
                     type={showRegPassword ? 'text' : 'password'}
                     required
                     minLength={6}
@@ -520,26 +536,40 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     autoComplete="new-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Mínimo 6 caracteres"
-                    className="w-full bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] rounded-[12px] pl-3.5 pr-10 py-2.5 text-xs text-[var(--app-text-primary)] focus:border-[var(--brand-color)] focus:outline-none"
+                    placeholder="Mín. 6 caracteres"
+                    className="w-full h-10 bg-[var(--app-surface-dark)] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] rounded-[12px] pl-3.5 pr-10 text-sm text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)]/70 focus:border-[var(--brand-color)] focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-label={showRegPassword ? 'Ocultar senha' : 'Mostrar senha'}
                     onClick={() => setShowRegPassword((prev) => !prev)}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)] transition-colors"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)] transition-colors"
                   >
-                    {showRegPassword ? <EyeOff className="w-3.5 h-3.5" strokeWidth={2} /> : <Eye className="w-3.5 h-3.5" strokeWidth={2} />}
+                    <span className="relative w-3.5 h-3.5 flex items-center justify-center">
+                      <Eye
+                        className={`w-3.5 h-3.5 absolute transition-[opacity,filter] duration-200 motion-reduce:transition-none ${
+                          showRegPassword ? 'opacity-0 blur-[4px]' : 'opacity-100 blur-0'
+                        }`}
+                        strokeWidth={1.75}
+                      />
+                      <EyeOff
+                        className={`w-3.5 h-3.5 absolute transition-[opacity,filter] duration-200 motion-reduce:transition-none ${
+                          showRegPassword ? 'opacity-100 blur-0' : 'opacity-0 blur-[4px]'
+                        }`}
+                        strokeWidth={1.75}
+                      />
+                    </span>
                   </button>
                 </div>
               </div>
 
-              <div>
-                <label htmlFor="auth-field-8" className="block text-xs font-semibold text-[var(--app-text-primary)] mb-1 flex items-center gap-1">
-                  <Lock className="w-3.5 h-3.5 text-[var(--app-text-muted)]" strokeWidth={2} /> Confirmar *
+              <div className="space-y-1">
+                <label htmlFor="auth-field-8" className="block text-xs font-medium text-[var(--app-text-primary)]">
+                  Confirmar senha
                 </label>
                 <div className="relative">
-                  <input id="auth-field-8"
+                  <input
+                    id="auth-field-8"
                     type={showConfirmPassword ? 'text' : 'password'}
                     required
                     minLength={6}
@@ -548,26 +578,39 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     placeholder="Repita a senha"
-                    className="w-full bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] rounded-[12px] pl-3.5 pr-10 py-2.5 text-xs text-[var(--app-text-primary)] focus:border-[var(--brand-color)] focus:outline-none"
+                    className="w-full h-10 bg-[var(--app-surface-dark)] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] rounded-[12px] pl-3.5 pr-10 text-sm text-[var(--app-text-primary)] placeholder:text-[var(--app-text-muted)]/70 focus:border-[var(--brand-color)] focus:outline-none"
                   />
                   <button
                     type="button"
                     aria-label={showConfirmPassword ? 'Ocultar confirmação de senha' : 'Mostrar confirmação de senha'}
                     onClick={() => setShowConfirmPassword((prev) => !prev)}
-                    className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)] transition-colors"
+                    className="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--app-text-muted)] hover:text-[var(--app-text-primary)] transition-colors"
                   >
-                    {showConfirmPassword ? <EyeOff className="w-3.5 h-3.5" strokeWidth={2} /> : <Eye className="w-3.5 h-3.5" strokeWidth={2} />}
+                    <span className="relative w-3.5 h-3.5 flex items-center justify-center">
+                      <Eye
+                        className={`w-3.5 h-3.5 absolute transition-[opacity,filter] duration-200 motion-reduce:transition-none ${
+                          showConfirmPassword ? 'opacity-0 blur-[4px]' : 'opacity-100 blur-0'
+                        }`}
+                        strokeWidth={1.75}
+                      />
+                      <EyeOff
+                        className={`w-3.5 h-3.5 absolute transition-[opacity,filter] duration-200 motion-reduce:transition-none ${
+                          showConfirmPassword ? 'opacity-100 blur-0' : 'opacity-0 blur-[4px]'
+                        }`}
+                        strokeWidth={1.75}
+                      />
+                    </span>
                   </button>
                 </div>
               </div>
             </div>
 
-            <div>
-              <label htmlFor="auth-slug-input" className="block text-xs font-semibold text-[var(--app-text-primary)] mb-1">
-                Link Exclusivo (Slug)
+            <div className="space-y-1">
+              <label htmlFor="auth-slug-input" className="block text-xs font-medium text-[var(--app-text-primary)]">
+                Link de agendamento
               </label>
-              <div className="flex items-center bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] rounded-[12px] px-3 text-xs text-[var(--app-text-muted)]">
-                <span className="shrink-0 whitespace-nowrap text-[10px] sm:text-xs">{publicBookingBase}</span>
+              <div className="flex items-center h-10 bg-[var(--app-surface-dark)] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] rounded-[12px] px-3 text-xs text-[var(--app-text-muted)] focus-within:border-[var(--brand-color)]">
+                <span className="shrink-0 whitespace-nowrap text-[11px]">{publicBookingBase}</span>
                 <input
                   id="auth-slug-input"
                   type="text"
@@ -578,49 +621,37 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     setSlug(cleaned);
                     setSlugManuallyEdited(cleaned.length > 0);
                   }}
-                  className="min-w-0 w-full bg-transparent border-0 text-[var(--brand-accent-text)] font-bold py-2.5 text-xs focus:outline-none font-mono"
+                  className="min-w-0 w-full bg-transparent border-0 text-[var(--brand-accent-text)] font-semibold py-2 text-xs focus:outline-none"
                 />
               </div>
             </div>
 
             {registerError && (
-              <div role="alert" className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-[12px] text-rose-400 text-xs flex items-start gap-2 animate-fadeIn">
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <div role="alert" className="p-3 bg-rose-500/10 border border-rose-500/25 rounded-[12px] text-rose-400 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" strokeWidth={2} />
                 <span>{registerError}</span>
               </div>
             )}
 
-            <button
+            <GlassButton
               type="submit"
               disabled={isLoadingCloud}
-              className="w-full py-3.5 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] font-bold rounded-[12px] text-sm transition-all mt-2 active:scale-[0.98] flex items-center justify-center gap-2 disabled:opacity-50"
+              material="tinted"
+              size="md"
+              className="w-full !h-11 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] !font-bold !rounded-[12px] !text-sm mt-1 !gap-2"
             >
               {isLoadingCloud ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Cadastrando na Nuvem...</span>
+                  <Loader2 className="w-4 h-4 animate-spin" strokeWidth={2.25} />
+                  <span>Criando conta...</span>
                 </>
               ) : (
-                <span>Criar Conta e Entrar</span>
+                <span>Criar conta e entrar</span>
               )}
-            </button>
-            <div className="border-t border-[var(--app-border-color)] pt-4 text-center">
-              <p className="text-sm text-[var(--app-text-muted)]">Já possui uma conta?</p>
-              <button
-                type="button"
-                onClick={() => setMode('login')}
-                className="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-[12px] px-4 text-sm font-bold text-[var(--brand-accent-text)] transition hover:bg-[var(--brand-accent-soft)]"
-              >
-                <LogIn className="h-4 w-4" strokeWidth={2.5} /> Entrar no painel
-              </button>
-            </div>
+            </GlassButton>
           </form>
         )}
-
-        <div className="mt-4 rounded-[12px] bg-[var(--app-surface-dark)] border border-[var(--app-border-color)] px-4 py-4">
-          <AgencyCredit centered />
-        </div>
-      </div>
+      </GlassCard>
     </div>
   );
 };

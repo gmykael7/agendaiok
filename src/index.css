@@ -856,6 +856,21 @@ button:disabled,
   border-color: var(--app-border-color) !important;
   box-shadow: none !important;
   backdrop-filter: none;
+  transition: padding 200ms ease, border-color 200ms ease;
+}
+
+.app-header .organization-avatar,
+.app-header .header-organization-status {
+  transition: width 200ms ease, height 200ms ease, margin 200ms ease, opacity 200ms ease, max-height 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-header,
+  .app-header .organization-avatar,
+  .app-header .header-organization-status,
+  .app-bottom-nav {
+    transition: none;
+  }
 }
 
 .app-scroll {
@@ -898,10 +913,13 @@ button:disabled,
 }
 
 .app-bottom-nav-bar {
+  border-radius: 9999px;
+}
+
+.app-bottom-nav-bar:not([data-glass-ready]) {
   background: var(--app-surface-elevated);
   border: 1px solid var(--app-border-elevated);
   box-shadow: none;
-  border-radius: 9999px;
 }
 
 .app-bottom-nav-sliding-pill {
@@ -1398,6 +1416,28 @@ html[data-app-theme="light"] body {
   border-color: color-mix(in srgb, var(--public-accent) 55%, transparent);
 }
 
+.landing-brand-word {
+  color: var(--public-support-ink, #f8fafc);
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.07em;
+  line-height: 1;
+  animation: landingBrandBreathe 2.4s ease-in-out infinite;
+}
+
+@keyframes landingBrandBreathe {
+  0%, 100% { opacity: 0.88; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(-1px); }
+}
+
+@media (min-width: 640px) {
+  .landing-brand-word { font-size: 1.8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-brand-word { animation: none; }
+}
+
 html[data-app-theme="light"] .public-platform-view :where(.text-white, .text-slate-100):not(.public-dark-surface):not(.public-dark-surface *) {
   color: var(--public-text) !important;
 }
@@ -1426,9 +1466,58 @@ html[data-app-theme="light"] .public-platform-view :is(.landing-header, .directo
   border-color: rgb(255 255 255 / 0.12) !important;
 }
 
-.public-platform-view :is(.landing-header, .directory-header) :where(.text-white, .text-slate-100, a, span),
-html[data-app-theme="light"] .public-platform-view :is(.landing-header, .directory-header) :where(.text-white, .text-slate-100, span) {
+.landing-view :where(#inicio, #recursos, #novidades, #como-funciona, #comecar) {
+  scroll-margin-top: calc(7.5rem + env(safe-area-inset-top));
+}
+
+@media (min-width: 768px) {
+  .landing-view :where(#inicio, #recursos, #novidades, #como-funciona, #comecar) {
+    scroll-margin-top: calc(5.5rem + env(safe-area-inset-top));
+  }
+}
+
+.public-platform-view :is(.landing-header, .directory-header) :where(.text-white, .text-slate-100, a),
+html[data-app-theme="light"] .public-platform-view :is(.landing-header, .directory-header) :where(.text-white, .text-slate-100, a) {
   color: var(--public-support-ink, #F8FAFC) !important;
+}
+
+html[data-app-theme="light"] .landing-header :is(.landing-header-secondary-action, button[aria-label="Entrar na minha conta"]) {
+  color: #14213d !important;
+}
+
+html[data-app-theme="light"] .landing-header :is(.landing-header-secondary-action, button[aria-label="Entrar na minha conta"]):not([data-glass-ready]) {
+  background: rgb(255 255 255 / 0.92) !important;
+  border-color: rgb(0 0 0 / 0.12) !important;
+}
+
+html[data-app-theme="light"] .landing-header :is(.landing-header-secondary-action, button[aria-label="Entrar na minha conta"]) :where(svg, span) {
+  color: inherit !important;
+}
+
+html[data-app-theme="light"] .landing-header :is(.landing-header-secondary-action, button[aria-label="Entrar na minha conta"]):not([data-glass-ready]):hover {
+  background: #ffffff !important;
+  border-color: rgb(0 0 0 / 0.2) !important;
+}
+
+html[data-app-theme="light"] .public-theme-toggle {
+  background: rgb(255 255 255 / 0.92) !important;
+  border-color: rgb(0 0 0 / 0.12) !important;
+  color: #14213d !important;
+}
+
+html[data-app-theme="light"] .public-theme-toggle:hover {
+  background: #ffffff !important;
+  border-color: rgb(0 0 0 / 0.2) !important;
+}
+
+.landing-header-secondary-action,
+.landing-header-secondary-action :where(svg, span) {
+  color: var(--public-support-ink, #F8FAFC) !important;
+}
+
+.landing-header-primary-action,
+.landing-header-primary-action :where(svg, span) {
+  color: var(--public-accent-contrast) !important;
 }
 
 html[data-app-theme="light"] .landing-view :where([class~="bg-[#0B1424]"], [class~="bg-[#0B1424]/75"]),
@@ -1583,7 +1672,7 @@ html[data-app-theme="light"] .app-bottom-nav {
   padding: 0 !important;
 }
 
-html[data-app-theme="light"] .app-bottom-nav-bar {
+html[data-app-theme="light"] .app-bottom-nav-bar:not([data-glass-ready]) {
   background: color-mix(in srgb, var(--app-surface-color) 94%, transparent);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -2680,11 +2769,13 @@ html[data-app-theme="light"] .booking-view [class*="bg-[#121B2E]"] .booking-prog
 .booking-view .booking-showcase-header { background: var(--app-support-surface) !important; color: var(--app-support-ink); }
 .booking-view .booking-brand-bar { border-color: rgb(255 255 255 / 0.12); padding-top: max(0.75rem, env(safe-area-inset-top, 0px)); }
 .booking-view .booking-progress-stepper {
+  padding: 0.55rem 0.75rem;
+}
+.booking-view .booking-progress-stepper:not([data-glass-ready]) {
   border: 1px solid rgb(255 255 255 / 0.12);
   background: color-mix(in srgb, var(--app-surface-color) 96%, transparent);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
-  padding: 0.55rem 0.75rem;
 }
 .booking-view .booking-step-welcome { padding: 0.5rem 0 0.25rem; }
 .booking-view .booking-step-count { color: var(--app-text-muted); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.14em; }
@@ -2834,10 +2925,10 @@ html[data-app-theme="light"] .booking-view .booking-card-shell {
   border-color: var(--app-border-color) !important;
 }
 html[data-app-theme="light"] .booking-view .booking-anim,
-html[data-app-theme="light"] .booking-view .booking-progress-stepper {
+html[data-app-theme="light"] .booking-view .booking-progress-stepper:not([data-glass-ready]) {
   background: var(--app-surface-color) !important;
 }
-html[data-app-theme="light"] .booking-view .booking-progress-stepper {
+html[data-app-theme="light"] .booking-view .booking-progress-stepper:not([data-glass-ready]) {
   border-color: rgb(0 0 0 / 0.12) !important;
 }
 html[data-app-theme="light"] .booking-view .booking-section-title,
@@ -3389,12 +3480,15 @@ html[data-app-theme="light"] .booking-locked-overlay p {
 
 .dashboard-welcome-panel button {
   color: var(--app-text-primary) !important;
-  background: var(--app-surface-dark) !important;
-  border: 1px solid var(--app-border-color) !important;
   box-shadow: none;
 }
 
-.dashboard-welcome-panel button:hover {
+.dashboard-welcome-panel button:not([data-glass-ready]) {
+  background: var(--app-surface-dark) !important;
+  border: 1px solid var(--app-border-color) !important;
+}
+
+.dashboard-welcome-panel button:not([data-glass-ready]):hover {
   background: var(--app-surface-elevated) !important;
   border-color: var(--app-border-strong) !important;
 }
@@ -3432,6 +3526,17 @@ html[data-app-theme="light"] .dashboard-welcome-panel {
   .app-header, .app-sidebar, .app-bottom-nav {
     backdrop-filter: none !important;
     background: var(--app-surface-color) !important;
+  }
+}
+
+/* Mantém o retorno ao topo acima do aviso de instalação. */
+body:has(.pwa-install-banner) .back-to-top-button {
+  bottom: max(10.5rem, calc(9.5rem + env(safe-area-inset-bottom)));
+}
+
+@media (min-width: 640px) {
+  body:has(.pwa-install-banner) .back-to-top-button {
+    bottom: max(7rem, calc(6rem + env(safe-area-inset-bottom)));
   }
 }
 
@@ -3589,15 +3694,6 @@ html[data-app-theme="light"] .agendai-feature-card :where(.text-white) {
   border-radius: 9999px;
 }
 
-.auth-brand-logo {
-  animation: authBrandPulse 1.8s ease-in-out infinite;
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-color) 28%, transparent);
-}
-
-@keyframes authBrandPulse {
-  0%, 100% { transform: scale(0.98); box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand-color) 24%, transparent); }
-  50% { transform: scale(1.04); box-shadow: 0 0 0 10px color-mix(in srgb, var(--brand-color) 0%, transparent); }
-}
 .app-brand-loader__ring {
   position: absolute;
   inset: 0;

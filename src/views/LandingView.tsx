@@ -26,6 +26,9 @@ import { LandingProductPreview } from '../components/common/LandingProductPrevie
 import { LandingPromoVideo } from '../components/common/LandingPromoVideo';
 import { PublicThemeToggle } from '../components/common/PublicThemeToggle';
 import { PageSeo } from '../components/common/PageSeo';
+import { BackToTopButton } from '../components/common/BackToTopButton';
+import { GlassButton, GlassCard } from '../components/liquid-glass';
+import { scrollPageToTop, shouldIgnoreHeaderScrollTap } from '../utils/scrollTop';
 import type { AppThemeMode } from '../config/theme';
 import { TEAM_UPGRADE_URL } from '../config/urls';
 import { TEAM_PLAN_PRICE_LABEL } from '../utils/tenantPlan';
@@ -107,7 +110,7 @@ const steps = [
 ];
 
 export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, appThemeMode, onThemeModeChange }) => (
-  <div className="landing-view public-platform-view min-h-screen min-h-[100svh] overflow-x-hidden bg-[var(--public-page-bg)] text-[var(--public-text)] font-sans selection:bg-[var(--brand-color)] selection:text-[var(--brand-contrast-color)]">
+  <div className="landing-view public-platform-view min-h-screen min-h-[100svh] overflow-x-clip bg-[var(--public-page-bg)] text-[var(--public-text)] font-sans selection:bg-[var(--brand-color)] selection:text-[var(--brand-contrast-color)]">
     <PageSeo
       title="AgendAI | Gestão e agendamento para barbearias e salões"
       description="Organize agenda, clientes, atendimentos, caixa, comandas, equipe e painel de TV da sua barbearia ou salão de beleza em uma única plataforma."
@@ -126,14 +129,18 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
     />
 
     {/* Barra superior: 30% Suporte estrutural (Marinho/Grafite), 10% Destaque no CTA principal */}
-    <header className="landing-header relative z-20 border-b border-white/10 bg-[var(--public-header-bg)] text-[var(--public-support-ink)]">
+    <header
+      onClick={(event) => {
+        if (!shouldIgnoreHeaderScrollTap(event.target, event.currentTarget)) {
+          scrollPageToTop();
+        }
+      }}
+      className="landing-header sticky top-0 z-30 border-b border-white/10 bg-[var(--public-header-bg)] pt-[env(safe-area-inset-top,0px)] text-[var(--public-support-ink)]"
+    >
       <div className="mx-auto flex min-h-[72px] w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <a href="#inicio" className="flex items-center gap-2.5 sm:gap-3" aria-label="AgendAI — início">
-          <div className="h-10 w-10 overflow-hidden rounded-full border border-white/20 bg-white p-1 shrink-0">
-            <BrandLogo variant="mark" className="h-full w-full" />
-          </div>
-          <span className="hidden min-[380px]:inline-flex items-center px-1 py-1">
-            <BrandLogo variant="full" tone="dark" className="h-6 w-auto sm:h-7" />
+        <a href="#inicio" onClick={(event) => { event.preventDefault(); scrollPageToTop(); }} className="flex items-center gap-2.5 sm:gap-3" aria-label="AgendAI — início">
+          <span className="inline-flex items-center py-1">
+            <span className="landing-brand-word" aria-label="AgendAI">AgendAI</span>
           </span>
         </a>
 
@@ -149,29 +156,39 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
           <PublicThemeToggle mode={appThemeMode} onChange={onThemeModeChange} />
           <a
             href="/?demo=1"
-            className="hidden min-h-10 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/15 sm:inline-flex sm:px-4"
+            className="landing-header-secondary-action hidden min-h-10 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/15 sm:inline-flex sm:px-4"
             title="Acessar o painel completo já logado para testes"
           >
             <Sparkles className="h-3.5 w-3.5" strokeWidth={2.25} />
             <span>Painel Demo</span>
           </a>
-          <button
+          <GlassButton
+            key={`header-login-${appThemeMode}`}
             type="button"
             onClick={onLogin}
+            material={appThemeMode === 'light' ? 'tinted' : 'clear'}
+            tint={appThemeMode === 'light' ? 0.9 : 0.24}
+            size="md"
             aria-label="Entrar na minha conta"
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-white/20 sm:gap-2 sm:px-5"
+            className={`landing-header-secondary-action !h-10 !min-h-10 !gap-1.5 !rounded-full !px-3 !text-xs !font-bold transition sm:!gap-2 sm:!px-5 ${
+              appThemeMode === 'light'
+                ? 'border border-black/[0.12] bg-white/95 text-[#14213d] hover:bg-white'
+                : 'border border-white/20 bg-white/10 text-white hover:bg-white/20'
+            }`}
           >
             <LogIn className="h-4 w-4" strokeWidth={2.25} />
             <span>Entrar</span>
-          </button>
-          <button
+          </GlassButton>
+          <GlassButton
             type="button"
             onClick={onRegister}
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-[var(--public-accent)] px-3 text-xs font-black text-[var(--public-accent-contrast)] transition hover:brightness-105 sm:gap-2 sm:px-5"
+            material="tinted"
+            size="md"
+            className="landing-header-primary-action !h-10 !min-h-10 !gap-1.5 whitespace-nowrap !rounded-full bg-[var(--public-accent)] !px-3 !text-xs !font-black text-[var(--public-accent-contrast)] transition hover:brightness-105 sm:!gap-2 sm:!px-5"
           >
             <UserPlus className="h-4 w-4" strokeWidth={2.5} />
             <span>Criar conta</span>
-          </button>
+          </GlassButton>
         </div>
       </div>
       <nav className="md:hidden border-t border-white/10 px-4 py-2 flex gap-4 overflow-x-auto scrollbar-none mask-scroll-x text-xs font-semibold text-white/80" aria-label="Atalhos mobile">
@@ -198,26 +215,38 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <button
+            <GlassButton
               type="button"
               onClick={onRegister}
-              className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl bg-[var(--public-accent)] px-6 py-3.5 text-sm font-black text-[var(--public-accent-contrast)] transition hover:brightness-105 active:scale-[.98]"
+              material="tinted"
+              size="lg"
+              className="!h-auto !min-h-[52px] !gap-2 !rounded-2xl bg-[var(--public-accent)] !px-6 !py-3.5 !text-sm !font-black text-[var(--public-accent-contrast)] transition hover:brightness-105"
             >
               Começar grátis <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
-            </button>
-            <a
-              href="/barbearias"
-              className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] px-6 py-3.5 text-sm font-bold text-[var(--public-text)] transition hover:bg-[var(--app-support-soft)] active:scale-[.98]"
+            </GlassButton>
+            <GlassButton
+              key={`hero-directory-${appThemeMode}`}
+              asChild
+              material="clear"
+              tint={0.72}
+              size="lg"
+              className="!h-auto !min-h-[52px] !gap-2 !rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] !px-6 !py-3.5 !text-sm !font-bold text-[var(--public-text)] transition hover:bg-[var(--app-support-soft)]"
             >
-              Encontrar barbearias e salões <MapPin className="h-4 w-4" strokeWidth={2.25} />
-            </a>
-            <button
+              <a href="/barbearias">
+                Encontrar barbearias e salões <MapPin className="h-4 w-4" strokeWidth={2.25} />
+              </a>
+            </GlassButton>
+            <GlassButton
+              key={`hero-login-${appThemeMode}`}
               type="button"
               onClick={onLogin}
-              className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-2xl border border-[var(--public-border)] bg-transparent px-6 py-3.5 text-sm font-bold text-[var(--public-text)] transition hover:bg-[var(--public-surface)] active:scale-[.98]"
+              material="clear"
+              tint={0.55}
+              size="lg"
+              className="!h-auto !min-h-[52px] !gap-2 !rounded-2xl border border-[var(--public-border)] bg-transparent !px-6 !py-3.5 !text-sm !font-bold text-[var(--public-text)] transition hover:bg-[var(--public-surface)]"
             >
               Já tenho uma conta
-            </button>
+            </GlassButton>
           </div>
 
           <p className="mt-4 text-sm font-semibold text-[var(--public-text)]">Grátis para 1 profissional, sem prazo de teste. Com 2 ou mais, {TEAM_PLAN_PRICE_LABEL} para toda a equipe.</p>
@@ -253,7 +282,14 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
                   fetchPriority="high"
                 />
               </picture>
-              <figcaption className="absolute right-3 top-3 rounded-full bg-black/70 px-3 py-1 text-[10px] text-white">Imagem ilustrativa</figcaption>
+              <GlassCard
+                material="clear"
+                tint={0.28}
+                blur={4}
+                className="!absolute right-3 top-3 !rounded-full px-3 py-1 text-[10px] font-semibold text-white"
+              >
+                <figcaption>Imagem ilustrativa</figcaption>
+              </GlassCard>
             </div>
             <div className="relative p-4 sm:p-5">
               <p className="text-[10px] font-bold uppercase tracking-[.18em] text-white/75">Sua operação, conectada</p>
@@ -306,13 +342,15 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
             <p className="text-[10px] font-black uppercase tracking-[.2em] text-white/75">Novidades para sua rotina</p>
             <h2 className="font-display mt-3 text-3xl font-extrabold tracking-tight text-white">Mais relacionamento.<br />Mais possibilidades.</h2>
             <p className="mt-4 text-sm leading-relaxed text-white/80">Organize campanhas para cada público e transforme suas ideias de atendimento em serviços que os clientes podem reservar.</p>
-              <button
+              <GlassButton
                 type="button"
                 onClick={onRegister}
-                className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-[14px] bg-[var(--public-accent)] px-5 py-3 text-sm font-black text-[var(--public-accent-contrast)] transition hover:brightness-105"
+                material="tinted"
+                size="lg"
+                className="mt-6 !h-auto !min-h-12 !gap-2 !rounded-[14px] bg-[var(--public-accent)] !px-5 !py-3 !text-sm !font-black text-[var(--public-accent-contrast)] transition hover:brightness-105"
               >
                 Cadastrar meu negócio <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
-              </button>
+              </GlassButton>
             </div>
             <div className="space-y-3">
               {[
@@ -384,12 +422,12 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
               </div>
             </div>
             <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-              <button type="button" onClick={onRegister} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[var(--public-accent)] px-6 text-sm font-black text-[var(--public-accent-contrast)] transition hover:brightness-105">
+              <GlassButton type="button" onClick={onRegister} material="tinted" size="lg" className="!h-auto !min-h-12 !gap-2 !rounded-2xl bg-[var(--public-accent)] !px-6 !text-sm !font-black text-[var(--public-accent-contrast)] transition hover:brightness-105">
                 Criar conta agora <ArrowRight className="h-4 w-4" strokeWidth={2.5} />
-              </button>
-              <button type="button" onClick={onLogin} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-[var(--public-border)] bg-[var(--public-page-bg)] px-6 text-sm font-bold text-[var(--public-text)] transition hover:bg-[var(--app-support-soft)]">
+              </GlassButton>
+              <GlassButton key={`cta-login-${appThemeMode}`} type="button" onClick={onLogin} material="clear" tint={0.72} size="lg" className="!h-auto !min-h-12 !gap-2 !rounded-2xl border border-[var(--public-border)] bg-[var(--public-page-bg)] !px-6 !text-sm !font-bold text-[var(--public-text)] transition hover:bg-[var(--app-support-soft)]">
                 <LogIn className="h-4 w-4" strokeWidth={2.25} /> Entrar no painel
-              </button>
+              </GlassButton>
             </div>
           </div>
         </div>
@@ -405,5 +443,6 @@ export const LandingView: React.FC<LandingViewProps> = ({ onLogin, onRegister, a
         <AgencyCredit compact centered tone="dark" className="border-0 pt-0" />
       </div>
     </footer>
+    <BackToTopButton />
   </div>
 );
