@@ -7,6 +7,7 @@ import { Organization, Service, Barber, Appointment, CurrentUser, Product, Produ
 import { LoadingState } from '../components/common/LoadingState';
 import { AppThemeMode, AppThemePreference } from '../config/theme';
 import { getBusinessTerminology } from '../utils/businessType';
+import { GlassCard } from '../components/liquid-glass';
 
 const TeamView = lazy(() => import('./TeamView').then(m => ({ default: m.TeamView })));
 const ServicesView = lazy(() => import('./ServicesView').then(m => ({ default: m.ServicesView })));
@@ -130,7 +131,12 @@ export const AjustesView: React.FC<AjustesViewProps> = ({
   return (
     <div className="app-view space-y-3 lg:space-y-6 animate-fadeIn">
       {/* CABEÇALHO GERAL DE AJUSTES (compacto no mobile, card completo no desktop) */}
-      <div className="px-0.5 lg:bg-[var(--app-surface-color)] lg:p-6 lg:rounded-[24px] lg:border lg:border-[var(--app-border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-1 lg:gap-4">
+      <GlassCard
+        material="clear"
+        tint={0.84}
+        blur={4}
+        className="px-3 py-2.5 lg:bg-[var(--app-surface-color)] lg:p-6 !rounded-[20px] lg:!rounded-[24px] border border-[var(--app-border-color)] flex flex-col sm:flex-row sm:items-center justify-between gap-1 lg:gap-4"
+      >
         <div>
           <h2 className="text-lg sm:text-xl lg:text-2xl font-bold text-[var(--app-text-primary)] tracking-tight flex items-center gap-2 lg:gap-2.5">
             <Settings className="w-5 h-5 lg:w-6 lg:h-6 text-[var(--app-text-muted)] shrink-0" strokeWidth={2.25} />
@@ -140,7 +146,7 @@ export const AjustesView: React.FC<AjustesViewProps> = ({
             Gerencie equipe, serviços, produtos, estoque, comissões e dados {term.prepositionDaDo}.
           </p>
         </div>
-      </div>
+      </GlassCard>
 
       {/* STICKY MOBILE STRIP COM MÁSCARA DE ROLAGEM HORIZONTAL */}
       <div

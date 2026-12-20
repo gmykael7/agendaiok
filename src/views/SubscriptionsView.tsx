@@ -2,6 +2,7 @@ import { appConfirm, appToast } from '../components/common/ConfirmDialog';
 import React, { useState } from 'react';
 import { BadgeCheck, Check, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import type { Client, Organization, SubscriptionPlan } from '../types';
+import { GlassCard } from '../components/liquid-glass';
 
 export function SubscriptionsView({
   org,
@@ -106,13 +107,18 @@ export function SubscriptionsView({
 
   return (
     <div className="app-view space-y-6 animate-fadeIn">
-      <header className="rounded-3xl border border-slate-800 bg-[#121B2E] p-5 sm:p-6">
+      <GlassCard
+        material="clear"
+        tint={0.84}
+        blur={4}
+        className="!rounded-[24px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[#121B2E] p-5 sm:p-6"
+      >
         <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2">
           <BadgeCheck className="w-6 h-6 text-violet-700 dark:text-violet-300" strokeWidth={2.5} />
           Clube de Assinaturas
         </h2>
         <p className="text-xs sm:text-sm text-slate-400 mt-1">Monte planos que fazem sentido para {org.business_type === 'salon' ? 'este salão' : 'esta barbearia'}. Nada vem pré-definido.</p>
-      </header>
+      </GlassCard>
 
       {alerts.length > 0 && (
         <section className="rounded-3xl border border-amber-600/25 bg-amber-500/10 dark:border-amber-400/20 dark:bg-amber-400/[0.05] p-5">

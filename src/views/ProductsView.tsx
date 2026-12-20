@@ -1,5 +1,6 @@
 import { appAlert, appConfirm, appToast } from '../components/common/ConfirmDialog';
 import { Modal } from "../components/common/Modal";
+import { GlassButton, GlassCard } from '../components/liquid-glass';
 import React, { useMemo, useState } from 'react';
 import { getBusinessTerminology } from '../utils/businessType';
 import {
@@ -226,13 +227,18 @@ export const ProductsView: React.FC<ProductsViewProps> = ({
 
   return (
     <div className="app-view products-workspace space-y-5 sm:space-y-6 animate-fadeIn">
-      <div className="rounded-[24px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <GlassCard
+        material="clear"
+        tint={0.84}
+        blur={4}
+        className="!rounded-[24px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+      >
         <div>
           <h2 className="text-xl sm:text-2xl font-black text-[var(--app-text-primary)] flex items-center gap-2.5"><Boxes className="w-6 h-6 text-[var(--brand-accent-text)]" strokeWidth={2.25} />Produtos Físicos & Estoque</h2>
           <p className="text-xs sm:text-sm text-[var(--app-text-muted)] mt-1">Venda no balcão, controle estoque e publique sua vitrine no site do cliente. Serviços continuam separados.</p>
         </div>
-        <button onClick={openNewProduct} className="min-h-11 px-4 py-2.5 bg-[var(--brand-color)] text-[var(--brand-contrast-color)] hover:brightness-105 rounded-[12px] text-xs font-black flex items-center justify-center gap-2 transition-all active:scale-95 shrink-0"><PackagePlus className="w-4 h-4" strokeWidth={2.5} />Novo produto</button>
-      </div>
+        <GlassButton onClick={openNewProduct} material="tinted" size="md" className="!h-auto !min-h-11 !px-4 !py-2.5 bg-[var(--brand-color)] text-[var(--brand-contrast-color)] hover:brightness-105 !rounded-[12px] !text-xs !font-black !gap-2 shrink-0"><PackagePlus className="w-4 h-4" strokeWidth={2.5} />Novo produto</GlassButton>
+      </GlassCard>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         <div className="stagger-item min-w-0 rounded-[18px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] p-4 sm:p-5"><p className="text-[10px] uppercase tracking-widest text-[var(--app-text-muted)] font-semibold">Produtos ativos</p><p className="text-2xl sm:text-3xl font-black text-[var(--app-text-primary)] mt-1 font-mono">{activeProducts.length}</p></div>

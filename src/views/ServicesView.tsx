@@ -5,6 +5,7 @@ import { Scissors, Plus, Clock, Trash2, Edit3, X, Sparkles, Coffee, HeartHandsha
 import { ActionButton } from '../components/common/ActionButton';
 import { Organization, Service } from '../types';
 import { getBusinessTerminology } from '../utils/businessType';
+import { GlassButton, GlassCard } from '../components/liquid-glass';
 
 interface ServicesViewProps {
   org?: Organization;
@@ -139,24 +140,31 @@ export const ServicesView: React.FC<ServicesViewProps> = ({
   return (
     <div className="space-y-6 sm:space-y-7 animate-fadeIn">
       {/* CABEÇALHO */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#121B2E] p-5 sm:p-6 rounded-3xl border border-slate-800 shadow-xl">
+      <GlassCard
+        material="clear"
+        tint={0.84}
+        blur={4}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#121B2E] p-5 sm:p-6 !rounded-[24px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] shadow-xl"
+      >
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
-            <Scissors className="w-6 h-6 text-emerald-400" />
+            <Scissors className="w-6 h-6 text-emerald-400" strokeWidth={2.25} />
             Catálogo de Serviços
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
             Configure os serviços oferecidos, valores e tempos estimados de atendimento.
           </p>
         </div>
-        <button
+        <GlassButton
           onClick={openAddModal}
-          className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-lg shadow-emerald-500/10 shrink-0 active:scale-95"
+          material="tinted"
+          size="md"
+          className="!h-auto !min-h-11 !px-4 !py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 !font-bold !rounded-[12px] !text-xs !gap-1.5 shadow-lg shadow-emerald-500/10 shrink-0"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4" strokeWidth={2.5} />
           <span>Novo Serviço</span>
-        </button>
-      </div>
+        </GlassButton>
+      </GlassCard>
 
       <section className="services-experience-panel rounded-[24px] border border-[var(--app-border-color)] bg-[var(--app-surface-color)] p-4 sm:p-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">

@@ -13,6 +13,7 @@ import {
   WalletCards,
 } from 'lucide-react';
 import { Appointment, Barber, ProductSale } from '../types';
+import { GlassCard } from '../components/liquid-glass';
 import { normalizeClientPhone } from '../utils/clients';
 
 interface RelatoriosViewProps {
@@ -231,10 +232,15 @@ export const RelatoriosView: React.FC<RelatoriosViewProps> = ({ appointments, ba
 
   return (
     <div className="app-view space-y-5 sm:space-y-6 animate-fadeIn">
-      <div className="rounded-3xl border border-slate-800 bg-[#121B2E] p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <GlassCard
+        material="clear"
+        tint={0.84}
+        blur={4}
+        className="!rounded-[24px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[#121B2E] p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+      >
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
-            <BarChart3 className="w-6 h-6 text-cyan-300" /> Relatórios e Desempenho
+            <BarChart3 className="w-6 h-6 text-cyan-300" strokeWidth={2.25} /> Relatórios e Desempenho
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">Faturamento, equipe, serviços, demanda e comportamento dos clientes.</p>
         </div>
@@ -250,13 +256,13 @@ export const RelatoriosView: React.FC<RelatoriosViewProps> = ({ appointments, ba
               type="button"
               aria-pressed={period === id}
               onClick={() => setPeriod(id)}
-              className={`px-3 py-2 rounded-xl text-xs font-bold border transition-all ${period === id ? 'bg-cyan-400/15 border-cyan-400/30 text-cyan-200' : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-white'}`}
+              className={`px-3 py-2 rounded-[12px] text-xs font-bold border transition-all ${period === id ? 'bg-cyan-400/15 border-cyan-400/30 text-cyan-200' : 'bg-slate-950/60 border-[rgb(255_255_255_/_0.12)] text-slate-400 hover:text-white'}`}
             >
               {label}
             </button>
           ))}
         </div>
-      </div>
+      </GlassCard>
 
       <div className="flex items-center gap-2 text-[11px] text-slate-400 px-1">
         <CalendarRange className="w-4 h-4 text-cyan-300" />

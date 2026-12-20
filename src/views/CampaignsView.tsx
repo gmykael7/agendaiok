@@ -5,6 +5,7 @@ import { applyWhatsAppTemplate, buildWhatsAppUrl } from '../utils/whatsapp';
 import { campaignTemplates, selectCampaignClients, type CampaignAudience } from '../utils/campaigns';
 import { loadCampaignDrafts, saveCampaignDrafts } from '../utils/campaignDrafts';
 import { getBusinessTerminology } from '../utils/businessType';
+import { GlassCard } from '../components/liquid-glass';
 
 type CampaignsViewProps = { clients: Client[]; appointments: Appointment[]; org: Organization };
 
@@ -45,10 +46,15 @@ function CampaignsEditor({ clients, appointments, org }: CampaignsViewProps) {
   const panel = 'rounded-3xl border border-slate-800 bg-[#121B2E] p-5';
   return (
     <div className="app-view space-y-6 animate-fadeIn">
-      <header className={panel}>
-        <h2 className="text-2xl font-black text-white flex gap-2 items-center"><Megaphone className="text-emerald-400" />Campanhas</h2>
+      <GlassCard
+        material="clear"
+        tint={0.84}
+        blur={4}
+        className="!rounded-[24px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[#121B2E] p-5"
+      >
+        <h2 className="text-2xl font-black text-white flex gap-2 items-center"><Megaphone className="text-emerald-400" strokeWidth={2.25} />Campanhas</h2>
         <p className="text-sm text-slate-400 mt-1">Organize por público e revise cada mensagem. Nenhum envio é automático.</p>
-      </header>
+      </GlassCard>
       <section className={panel + ' space-y-3'}>
         <label htmlFor="campaign-audience" className="block text-sm font-bold text-white">Público</label>
         <select id="campaign-audience" value={activeAudience} onChange={event => { setAudience(event.target.value as CampaignAudience); setReviewId(null); }} className="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-white">
