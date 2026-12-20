@@ -6,6 +6,9 @@ import { BRAZIL_STATES, type DirectoryEntry } from '../utils/directory';
 import { getClientBookingUrl } from '../config/urls';
 import type { AppThemeMode } from '../config/theme';
 import { PageSeo } from '../components/common/PageSeo';
+import { BackToTopButton } from '../components/common/BackToTopButton';
+import { scrollPageToTop, shouldIgnoreHeaderScrollTap } from '../utils/scrollTop';
+import { GlassButton } from '../components/liquid-glass';
 
 type DirectoryResponse = { items?: DirectoryEntry[]; hasMore?: boolean; error?: string };
 type DirectoryBusinessFilter = '' | 'barbershop' | 'salon';
@@ -210,7 +213,14 @@ export const DirectoryView = ({ appThemeMode, onThemeModeChange }: DirectoryView
           isPartOf: { '@type': 'WebSite', name: 'AgendAI', url: 'https://meuagendai.fun/' },
         }}
       />
-      <header className="directory-header border-b border-white/10 bg-[var(--public-header-bg)] text-[var(--public-support-ink)]">
+      <header
+        onClick={(event) => {
+          if (!shouldIgnoreHeaderScrollTap(event.target, event.currentTarget)) {
+            scrollPageToTop();
+          }
+        }}
+        className="directory-header sticky top-0 z-30 border-b border-white/10 bg-[var(--public-header-bg)] pt-[env(safe-area-inset-top,0px)] text-[var(--public-support-ink)]"
+      >
         <div className="mx-auto flex min-h-[72px] max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <a href="/" className="flex items-center gap-3" aria-label="Voltar ao AgendAI">
             <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/20 bg-white p-1"><BrandLogo variant="mark" className="h-full w-full" /></span>
@@ -218,7 +228,20 @@ export const DirectoryView = ({ appThemeMode, onThemeModeChange }: DirectoryView
           </a>
           <div className="flex items-center gap-2">
             <PublicThemeToggle mode={appThemeMode} onChange={onThemeModeChange} />
-            <a href="/" className="inline-flex min-h-10 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/20"><ArrowLeft className="h-4 w-4" strokeWidth={2.25} /> Área do negócio</a>
+            <GlassButton
+              key={`dir-home-${appThemeMode}`}
+              asChild
+              material={appThemeMode === 'light' ? 'tinted' : 'clear'}
+              tint={appThemeMode === 'light' ? 0.9 : 0.24}
+              size="md"
+              className={`!h-10 !min-h-10 !gap-2 !rounded-full !px-4 !text-xs !font-bold transition ${
+                appThemeMode === 'light'
+                  ? 'border border-black/[0.12] bg-white/95 text-[#14213d] hover:bg-white'
+                  : 'border border-white/20 bg-white/10 text-white hover:bg-white/20'
+              }`}
+            >
+              <a href="/"><ArrowLeft className="h-4 w-4" strokeWidth={2.25} /> Área do negócio</a>
+            </GlassButton>
           </div>
         </div>
       </header>
@@ -250,7 +273,7 @@ export const DirectoryView = ({ appThemeMode, onThemeModeChange }: DirectoryView
             <label className="relative block"><span className="sr-only">Cidade</span><MapPin className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--public-muted)]" strokeWidth={2} /><input ref={cityInputRef} value={filters.city} onChange={(e) => setFilters({ ...filters, city: e.target.value })} placeholder="Cidade" className="min-h-12 w-full rounded-[12px] border border-[var(--public-border)] bg-[var(--public-surface-muted)] py-3 pl-10 pr-3 text-sm text-[var(--public-text)] outline-none transition placeholder:text-[var(--public-muted)] focus:border-[var(--public-accent)]" /></label>
             <label><span className="sr-only">Estado</span><select value={filters.state} onChange={(e) => setFilters({ ...filters, state: e.target.value })} className="min-h-12 w-full rounded-[12px] border border-[var(--public-border)] bg-[var(--public-surface-muted)] px-3 text-sm text-[var(--public-text)] outline-none transition focus:border-[var(--public-accent)]"><option value="">UF</option>{BRAZIL_STATES.map((state) => <option key={state} value={state}>{state}</option>)}</select></label>
             <label className="relative block"><span className="sr-only">Bairro</span><SlidersHorizontal className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--public-muted)]" strokeWidth={2} /><input value={filters.neighborhood} onChange={(e) => setFilters({ ...filters, neighborhood: e.target.value })} placeholder="Bairro" className="min-h-12 w-full rounded-[12px] border border-[var(--public-border)] bg-[var(--public-surface-muted)] py-3 pl-10 pr-3 text-sm text-[var(--public-text)] outline-none transition placeholder:text-[var(--public-muted)] focus:border-[var(--public-accent)]" /></label>
-            <button type="submit" className="directory-search-submit inline-flex min-h-12 items-center justify-center gap-2 rounded-[12px] bg-[var(--public-accent)] px-5 text-sm font-black text-[var(--public-accent-contrast)] transition hover:brightness-105"><Search className="h-4 w-4" strokeWidth={2.5} /> Buscar</button>
+            <GlassButton type="submit" material="tinted" size="lg" className="directory-search-submit !h-auto !min-h-12 !gap-2 !rounded-[12px] bg-[var(--public-accent)] !px-5 !text-sm !font-black text-[var(--public-accent-contrast)] transition hover:brightness-105"><Search className="h-4 w-4" strokeWidth={2.5} /> Buscar</GlassButton>
           </div>
           {locationMessage && <p className="mt-3 text-xs text-[var(--public-muted)]">{locationMessage}</p>}
         </form>
@@ -288,6 +311,7 @@ export const DirectoryView = ({ appThemeMode, onThemeModeChange }: DirectoryView
         )}
         {hasMore && !error && <div className="mt-8 text-center"><button type="button" disabled={loading} onClick={loadMore} className="min-h-11 rounded-[12px] border border-[var(--public-border)] bg-[var(--public-surface)] px-5 text-sm font-bold text-[var(--public-text)] transition hover:bg-[var(--app-support-soft)] disabled:opacity-50">{loading ? 'Carregando...' : 'Carregar mais estabelecimentos'}</button></div>}
       </section>
+      <BackToTopButton />
     </main>
   );
 };

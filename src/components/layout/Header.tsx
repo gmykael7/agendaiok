@@ -18,6 +18,8 @@ import { unreadNotificationCount } from '../../utils/notificationBell';
 import { AppNotification, Appointment, Barber, Client, Organization, TabType } from '../../types';
 import { setAgendaFocus } from '../../utils/agendaFocus';
 import { setBarberSearchFocus, setClientSearchFocus } from '../../utils/searchFocus';
+import { scrollPageToTop, shouldIgnoreHeaderScrollTap } from '../../utils/scrollTop';
+import { GlassButton, GlassCard } from '../liquid-glass';
 
 interface HeaderProps {
   org: Organization | null;
@@ -230,7 +232,14 @@ export const Header: React.FC<HeaderProps> = ({
   }[syncTone];
 
   return (
-    <header className="app-header safe-header sticky top-0 z-40 shrink-0 border-b border-slate-800 px-3 py-2.5 sm:px-6 lg:px-8">
+    <header
+      onClick={(event) => {
+        if (!shouldIgnoreHeaderScrollTap(event.target, event.currentTarget)) {
+          scrollPageToTop();
+        }
+      }}
+      className="app-header safe-header sticky top-0 z-40 shrink-0 border-b border-slate-800 px-3 py-2.5 sm:px-6 lg:px-8"
+    >
       <div className="mx-auto flex max-w-[1600px] min-w-0 items-center justify-between gap-2 sm:gap-3">
         {/* LADO ESQUERDO: MENU + IDENTIFICAÇÃO */}
         <div className={`min-w-0 items-center gap-2.5 sm:gap-3 ${isSearchExpanded ? 'hidden sm:flex sm:shrink-0' : 'flex flex-1'}`}>
@@ -246,29 +255,37 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          <div className={`organization-avatar relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/95 ring-1 ring-slate-200/80 sm:h-11 sm:w-11 ${org?.logo_image_url ? 'p-0' : 'p-1'}`}>
-            {org?.logo_image_url ? (
-              <>
-                <BrandLogo variant="mark" className="w-full h-full p-1" alt="" />
-                <img src={org.logo_image_url} alt={`Logo ${establishmentName}`} loading="lazy" decoding="async" className="profile-avatar absolute inset-0" onError={({ currentTarget }) => { currentTarget.style.display = 'none'; }} />
-              </>
-            ) : (
-              <BrandLogo variant="mark" className="w-full h-full" />
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => scrollPageToTop()}
+            title="Voltar ao topo da página"
+            aria-label={`${establishmentName} — voltar ao topo`}
+            className="header-organization flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3 rounded-[12px] py-0.5 text-left transition-opacity active:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-color)]"
+          >
+            <div className={`organization-avatar relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/95 ring-1 ring-slate-200/80 sm:h-11 sm:w-11 ${org?.logo_image_url ? 'p-0' : 'p-1'}`}>
+              {org?.logo_image_url ? (
+                <>
+                  <BrandLogo variant="mark" className="w-full h-full p-1" alt="" />
+                  <img src={org.logo_image_url} alt={`Logo ${establishmentName}`} loading="lazy" decoding="async" className="profile-avatar absolute inset-0" onError={({ currentTarget }) => { currentTarget.style.display = 'none'; }} />
+                </>
+              ) : (
+                <BrandLogo variant="mark" className="w-full h-full" />
+              )}
+            </div>
 
-          <div className="min-w-0 flex-1">
-            <h1
-              className="truncate text-sm font-bold leading-tight tracking-tight text-[var(--app-text-primary)] sm:text-lg"
-              title={establishmentName}
-            >
-              {establishmentName}
-            </h1>
-            <p className="mt-0.5 hidden min-w-0 items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-muted)] sm:flex">
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${syncMeta.dot} ${syncMeta.pulse ? 'animate-pulse' : ''}`} aria-hidden="true" />
-              <span className="truncate">{syncMeta.sub}</span>
-            </p>
-          </div>
+            <div className="min-w-0 flex-1">
+              <h1
+                className="truncate text-sm font-bold leading-tight tracking-tight text-[var(--app-text-primary)] sm:text-lg"
+                title={establishmentName}
+              >
+                {establishmentName}
+              </h1>
+              <p className="header-organization-status mt-0.5 hidden min-w-0 items-center gap-1.5 text-[11px] font-medium text-[var(--app-text-muted)] sm:flex">
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${syncMeta.dot} ${syncMeta.pulse ? 'animate-pulse' : ''}`} aria-hidden="true" />
+                <span className="truncate">{syncMeta.sub}</span>
+              </p>
+            </div>
+          </button>
         </div>
 
         {/* CENTRO / EXPANSÍVEL: BUSCA FLUIDA */}
@@ -299,7 +316,12 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             {normalizedQuery.length >= 2 && (
-              <div className="absolute top-full left-0 right-0 mt-2 rounded-[16px] bg-[var(--app-surface-elevated)] border border-[var(--app-border-elevated)] p-2 shadow-xl z-50 max-h-[60dvh] overflow-y-auto animate-scaleUp">
+              <GlassCard
+                material="clear"
+                tint={0.86}
+                blur={6}
+                className="!absolute top-full left-0 right-0 mt-2 !rounded-[16px] bg-[var(--app-surface-elevated)] border border-[var(--app-border-elevated)] p-2 shadow-xl z-50 max-h-[60dvh] overflow-y-auto animate-scaleUp"
+              >
                 {searchResults.length === 0 ? (
                   <p className="px-3 py-4 text-center text-xs text-[var(--app-text-muted)]">Nenhum resultado encontrado.</p>
                 ) : (
@@ -323,7 +345,7 @@ export const Header: React.FC<HeaderProps> = ({
                     );
                   })
                 )}
-              </div>
+              </GlassCard>
             )}
           </div>
         ) : null}
@@ -356,10 +378,13 @@ export const Header: React.FC<HeaderProps> = ({
           )}
 
           {!isSearchExpanded && onAssistantToggle && (
-            <button
+            <GlassButton
               type="button"
               onClick={onAssistantToggle}
-              className={`group flex h-11 min-w-11 items-center justify-center gap-2 rounded-[10px] px-2.5 transition-colors ${assistantOpen ? 'bg-[var(--brand-accent-soft)] text-[var(--app-text-primary)]' : 'text-[var(--app-text-muted)] hover:bg-[var(--app-support-soft)] hover:text-[var(--app-text-primary)]'}`}
+              material="clear"
+              tint={0.7}
+              size="md"
+              className={`group !h-11 !min-w-11 !gap-2 !rounded-[10px] !px-2.5 transition-colors ${assistantOpen ? 'bg-[var(--brand-accent-soft)] text-[var(--app-text-primary)]' : 'text-[var(--app-text-muted)] hover:bg-[var(--app-support-soft)] hover:text-[var(--app-text-primary)]'}`}
               title="Como posso ajudar?"
               aria-label="Abrir assistente: Como posso ajudar?"
               aria-expanded={assistantOpen}
@@ -367,19 +392,22 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <AgendaiMascot size={30} interactive={false} label="" />
               <span className="hidden xl:inline text-xs font-semibold whitespace-nowrap">Como posso ajudar?</span>
-            </button>
+            </GlassButton>
           )}
 
-          <button
+          <GlassButton
             type="button"
             onClick={() => setNotificationsOpen((prev) => !prev)}
-            className="relative h-11 w-11 rounded-[10px] flex items-center justify-center transition-all duration-200 active:scale-95 bg-[var(--app-support-soft)] text-[var(--app-text-primary)] hover:brightness-95"
+            material="clear"
+            tint={0.72}
+            size="md"
+            className="relative !h-11 !w-11 !px-0 !rounded-[10px] bg-[var(--app-support-soft)] text-[var(--app-text-primary)] hover:brightness-95"
             title="Central de notificações"
             aria-label={unreadCount > 0 ? `Central de notificações, ${unreadCount} não lidas` : 'Central de notificações'}
             aria-expanded={notificationsOpen}
           >
             <NotificationBell key={org?.id || 'no-org'} notifications={notifications} open={notificationsOpen} />
-          </button>
+          </GlassButton>
         </div>
       </div>
 

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Wallet, DollarSign, ArrowUpRight, CreditCard, QrCode, Banknote, Users, Percent, History, Clock3, BarChart3, ArrowRight, Boxes, PlusCircle, MinusCircle, X, Save, ChevronDown, Trash2 } from 'lucide-react';
 import { Appointment, Barber, ProductSale, Organization, CashMovement } from '../types';
 import { BarberAvatar } from '../components/common/BarberAvatar';
+import { GlassButton, GlassCard } from '../components/liquid-glass';
 
 interface CaixaViewProps {
   appointments: Appointment[];
@@ -154,10 +155,15 @@ export const CaixaView: React.FC<CaixaViewProps> = ({ appointments, barbers, pro
 
   return (
     <div className="app-view space-y-6 animate-fadeIn">
-      <div className="bg-[#121B2E] p-4 sm:p-6 rounded-3xl border border-slate-800 flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4 shadow-xl">
+      <GlassCard
+        material="clear"
+        tint={0.84}
+        blur={4}
+        className="bg-[#121B2E] p-4 sm:p-6 !rounded-[24px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] flex flex-col 2xl:flex-row 2xl:items-center justify-between gap-4 shadow-xl"
+      >
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
-            <Wallet className="w-6 h-6 text-emerald-400" />
+            <Wallet className="w-6 h-6 text-emerald-400" strokeWidth={2.25} />
             Caixa do Dia
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
@@ -165,44 +171,56 @@ export const CaixaView: React.FC<CaixaViewProps> = ({ appointments, barbers, pro
           </p>
         </div>
         <div className="grid w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 2xl:flex 2xl:w-auto 2xl:flex-wrap 2xl:justify-end shrink-0">
-          <div className="col-span-2 inline-flex min-w-0 items-center justify-center gap-2 rounded-2xl bg-cyan-400/10 border border-cyan-400/20 px-3 py-2 text-xs text-cyan-200 sm:col-span-1">
-            <Clock3 className="w-4 h-4" />
+          <div className="col-span-2 inline-flex min-w-0 items-center justify-center gap-2 rounded-[12px] bg-cyan-400/10 border border-cyan-400/20 px-3 py-2 text-xs text-cyan-200 sm:col-span-1">
+            <Clock3 className="w-4 h-4" strokeWidth={2} />
             Fechamento automático • 23h59
           </div>
-          <button
+          <GlassButton
             type="button"
             onClick={() => setMovementModal('entry')}
-            className="inline-flex min-w-0 items-center justify-center gap-2 rounded-2xl bg-emerald-400/10 hover:bg-emerald-400/15 border border-emerald-400/25 px-3.5 py-2 text-xs font-black text-emerald-300 transition-all active:scale-95 shadow-sm"
+            material="clear"
+            tint={0.68}
+            size="md"
+            className="min-w-0 !h-auto !min-h-10 !gap-2 !rounded-[12px] bg-emerald-400/10 hover:bg-emerald-400/15 border border-emerald-400/25 !px-3.5 !py-2 !text-xs !font-black text-emerald-300 shadow-sm"
           >
-            <PlusCircle className="w-4 h-4" /> Adicionar
-          </button>
-          <button
+            <PlusCircle className="w-4 h-4" strokeWidth={2.5} /> Adicionar
+          </GlassButton>
+          <GlassButton
             type="button"
             onClick={() => setMovementModal('withdrawal')}
-            className="inline-flex min-w-0 items-center justify-center gap-2 rounded-2xl bg-rose-400/10 hover:bg-rose-400/15 border border-rose-400/25 px-3.5 py-2 text-xs font-black text-rose-300 transition-all active:scale-95 shadow-sm"
+            material="clear"
+            tint={0.68}
+            size="md"
+            className="min-w-0 !h-auto !min-h-10 !gap-2 !rounded-[12px] bg-rose-400/10 hover:bg-rose-400/15 border border-rose-400/25 !px-3.5 !py-2 !text-xs !font-black text-rose-300 shadow-sm"
           >
-            <MinusCircle className="w-4 h-4" /> Retirar
-          </button>
+            <MinusCircle className="w-4 h-4" strokeWidth={2.5} /> Retirar
+          </GlassButton>
           {onNavigateToProducts && (
-            <button
+            <GlassButton
               type="button"
               onClick={onNavigateToProducts}
-              className="inline-flex min-w-0 items-center justify-center gap-2 rounded-2xl bg-slate-950/70 hover:bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-bold text-white transition-all active:scale-95"
+              material="clear"
+              tint={0.68}
+              size="md"
+              className="min-w-0 !h-auto !min-h-10 !gap-2 !rounded-[12px] bg-slate-950/70 hover:bg-slate-900 border border-[rgb(255_255_255_/_0.12)] !px-3 !py-2 !text-xs !font-bold text-white"
             >
-              <Boxes className="w-4 h-4 text-cyan-300" /> Produtos <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
-            </button>
+              <Boxes className="w-4 h-4 text-cyan-300" strokeWidth={2.25} /> Produtos <ArrowRight className="w-3.5 h-3.5 text-slate-500" strokeWidth={2.25} />
+            </GlassButton>
           )}
           {onNavigateToReports && (
-            <button
+            <GlassButton
               type="button"
               onClick={onNavigateToReports}
-              className="inline-flex min-w-0 items-center justify-center gap-2 rounded-2xl bg-slate-950/70 hover:bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-bold text-white transition-all active:scale-95"
+              material="clear"
+              tint={0.68}
+              size="md"
+              className="min-w-0 !h-auto !min-h-10 !gap-2 !rounded-[12px] bg-slate-950/70 hover:bg-slate-900 border border-[rgb(255_255_255_/_0.12)] !px-3 !py-2 !text-xs !font-bold text-white"
             >
-              <BarChart3 className="w-4 h-4 text-cyan-300" /> Relatórios <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
-            </button>
+              <BarChart3 className="w-4 h-4 text-cyan-300" strokeWidth={2.25} /> Relatórios <ArrowRight className="w-3.5 h-3.5 text-slate-500" strokeWidth={2.25} />
+            </GlassButton>
           )}
         </div>
-      </div>
+      </GlassCard>
 
       <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         <div className="stagger-item booking-card min-w-0 bg-[#121B2E] border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-md">

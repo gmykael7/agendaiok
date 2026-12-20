@@ -19,6 +19,7 @@ import { addLoyaltyStampToClient, redeemLoyaltyRewardFromClient } from '../utils
 import { ClientProfileModal } from '../components/crm/ClientProfileModal';
 import { MakeRecurringModal } from '../components/recurring/MakeRecurringModal';
 import { getBusinessTerminology } from '../utils/businessType';
+import { GlassButton, GlassCard } from '../components/liquid-glass';
 
 interface AtendimentosViewProps {
   appointments: Appointment[];
@@ -353,10 +354,15 @@ export const AtendimentosView: React.FC<AtendimentosViewProps> = ({
   return (
     <div className="app-view space-y-4 sm:space-y-6 animate-fadeIn">
       {/* CABEÇALHO */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 bg-[#121B2E] p-4 sm:p-6 rounded-3xl border border-slate-800 shadow-xl">
+      <GlassCard
+        material="clear"
+        tint={0.84}
+        blur={4}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 bg-[#121B2E] p-4 sm:p-6 !rounded-[24px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] shadow-xl"
+      >
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-            <CheckSquare className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400" />
+            <CheckSquare className="w-5 h-5 sm:w-6 sm:h-6 text-emerald-400" strokeWidth={2.25} />
             Gestão de Atendimentos
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-0.5">
@@ -364,7 +370,7 @@ export const AtendimentosView: React.FC<AtendimentosViewProps> = ({
           </p>
         </div>
 
-        <button
+        <GlassButton
           onClick={() => {
             setSelectedServiceIds(services[0] ? [services[0].id] : []);
             setBarberId(barbers[0]?.id || '');
@@ -373,12 +379,14 @@ export const AtendimentosView: React.FC<AtendimentosViewProps> = ({
             setModalError('');
             setShowModal(true);
           }}
-          className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-lg shadow-emerald-500/10 shrink-0 active:scale-95"
+          material="tinted"
+          size="md"
+          className="!h-auto !min-h-11 !px-4 !py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 !font-bold !rounded-[12px] !text-xs !gap-1.5 shadow-lg shadow-emerald-500/10 shrink-0"
         >
-          <Plus className="w-4 h-4" />
+          <Plus className="w-4 h-4" strokeWidth={2.5} />
           <span>Novo Atendimento</span>
-        </button>
-      </div>
+        </GlassButton>
+      </GlassCard>
 
       {/* FILTROS E BUSCA RESPONSIVOS */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">

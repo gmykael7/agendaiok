@@ -1,4 +1,5 @@
 import { Modal } from "../components/common/Modal";
+import { GlassButton, GlassCard } from '../components/liquid-glass';
 import { localDateKey } from '../utils/localDate';
 import { consumeClientSearchFocus } from '../utils/searchFocus';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -578,10 +579,15 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
 
   return (
     <div className="app-view space-y-6 animate-fadeIn">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#121B2E] p-5 sm:p-6 rounded-3xl border border-slate-800 shadow-xl">
+      <GlassCard
+        material="clear"
+        tint={0.84}
+        blur={4}
+        className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#121B2E] p-5 sm:p-6 !rounded-[24px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] shadow-xl"
+      >
         <div>
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2.5">
-            <Users className="w-6 h-6 text-emerald-400" />
+            <Users className="w-6 h-6 text-emerald-400" strokeWidth={2.25} />
             Clientes & CRM
           </h2>
           <p className="text-xs sm:text-sm text-slate-400 mt-1">
@@ -591,28 +597,40 @@ export const ClientesView: React.FC<ClientesViewProps> = ({
 
         <div className="flex flex-col min-[420px]:flex-row gap-2 shrink-0">
           <input ref={importInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleImportClients} className="sr-only" aria-label="Importar clientes de uma planilha Excel ou CSV" />
-          <button
+          <GlassButton
             type="button"
             onClick={() => void handleExportClients()}
             disabled={allClients.length === 0}
-            className="px-4 py-2.5 bg-slate-800/60 hover:bg-slate-800 text-slate-200 border border-slate-700 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed active:scale-95 transition-all"
+            material="clear"
+            tint={0.68}
+            size="md"
+            className="!h-auto !min-h-10 !px-4 !py-2.5 bg-slate-800/60 hover:bg-slate-800 text-slate-200 border border-[rgb(255_255_255_/_0.12)] !font-bold !rounded-[12px] !text-xs !gap-1.5"
           >
-            <Download className="w-4 h-4" />
+            <Download className="w-4 h-4" strokeWidth={2.25} />
             <span>Exportar</span>
-          </button>
-          <button type="button" onClick={() => importInputRef.current?.click()} className="px-4 py-2.5 bg-cyan-400/10 hover:bg-cyan-400/15 text-cyan-200 border border-cyan-400/25 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all active:scale-95">
-            <FileSpreadsheet className="w-4 h-4" />
-            <span>Importar Excel</span>
-          </button>
-          <button
-            onClick={() => setShowModal(true)}
-            className="px-4 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold rounded-xl text-xs flex items-center justify-center gap-1.5 transition-all shadow-lg shadow-emerald-500/10 active:scale-95"
+          </GlassButton>
+          <GlassButton
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            material="clear"
+            tint={0.68}
+            size="md"
+            className="!h-auto !min-h-10 !px-4 !py-2.5 bg-cyan-400/10 hover:bg-cyan-400/15 text-cyan-200 border border-cyan-400/25 !font-bold !rounded-[12px] !text-xs !gap-1.5"
           >
-            <Plus className="w-4 h-4" />
+            <FileSpreadsheet className="w-4 h-4" strokeWidth={2.25} />
+            <span>Importar Excel</span>
+          </GlassButton>
+          <GlassButton
+            onClick={() => setShowModal(true)}
+            material="tinted"
+            size="md"
+            className="!h-auto !min-h-10 !px-4 !py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 !font-bold !rounded-[12px] !text-xs !gap-1.5 shadow-lg shadow-emerald-500/10"
+          >
+            <Plus className="w-4 h-4" strokeWidth={2.5} />
             <span>Novo cliente</span>
-          </button>
+          </GlassButton>
         </div>
-      </div>
+      </GlassCard>
 
       {/* ABAS PRINCIPAIS: CRM vs CLIENTES FIXOS */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">

@@ -23,6 +23,7 @@ import { addLoyaltyStampToClient, redeemLoyaltyRewardFromClient, calculateLoyalt
 import { normalizeClientPhone, upsertClient } from '../utils/clients';
 import { ClientProfileModal } from '../components/crm/ClientProfileModal';
 import type { RecurringSchedule } from '../types';
+import { GlassButton } from '../components/liquid-glass';
 import { isDateOccurrenceOfRecurring } from '../utils/recurringSchedules';
 import { MakeRecurringModal } from '../components/recurring/MakeRecurringModal';
 import { getClientBookingUrl } from '../config/urls';
@@ -740,10 +741,13 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
           </select>
 
           {/* Botão Hoje rápido (estilo Google Calendar) */}
-          <button
+          <GlassButton
             type="button"
             onClick={() => setSelectedDate(getLocalDateKey())}
-            className={`px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 shrink-0 flex items-center gap-1.5 ${
+            material="clear"
+            tint={0.7}
+            size="md"
+            className={`!h-auto !min-h-9 !px-3 !py-2 !rounded-[12px] !text-xs !font-bold shrink-0 !gap-1.5 ${
               selectedDate === getLocalDateKey()
                 ? 'bg-[#0B1120] text-emerald-400 border border-emerald-500/30'
                 : 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/50 shadow-sm'
@@ -751,7 +755,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             title="Voltar para a data de hoje"
           >
             Hoje
-          </button>
+          </GlassButton>
 
           {/* Navegador de Data com indicação da data selecionada */}
           <div className="flex items-center gap-1 bg-[#0B1120] p-1 rounded-xl border border-slate-800">
@@ -783,10 +787,13 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             </button>
           </div>
 
-          <button
+          <GlassButton
             type="button"
             onClick={() => setShowWaitlistModal(true)}
-            className="px-3 py-2 bg-[var(--app-surface-color)] hover:bg-[var(--app-support-soft)] text-[var(--app-text-primary)] border border-[var(--app-border-color)] rounded-[12px] text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
+            material="clear"
+            tint={0.72}
+            size="md"
+            className="!h-auto !min-h-9 !px-3 !py-2 bg-[var(--app-surface-color)] hover:bg-[var(--app-support-soft)] text-[var(--app-text-primary)] border border-[var(--app-border-color)] !rounded-[12px] !text-xs !font-bold !gap-1.5 shrink-0"
             title="Abrir Lista de Espera Relâmpago"
           >
             <Zap className="w-3.5 h-3.5 text-[var(--brand-accent-text)]" strokeWidth={2.25} />
@@ -796,7 +803,7 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
                 {waitlist.filter((w) => w.status === 'waiting').length}
               </span>
             )}
-          </button>
+          </GlassButton>
 
           {org.rotation_enabled && nextRotationBarber && (
             <button
@@ -810,18 +817,21 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
             </button>
           )}
 
-          <button
+          <GlassButton
             type="button"
             disabled={triggeringReminders}
             onClick={handleTriggerReminders}
-            className="px-3 py-2 bg-[var(--app-support-soft)] hover:brightness-95 text-[var(--app-text-primary)] border border-[var(--app-border-color)] rounded-[12px] text-xs font-bold flex items-center gap-1.5 transition-all active:scale-95 shrink-0 disabled:opacity-50"
+            material="clear"
+            tint={0.72}
+            size="md"
+            className="!h-auto !min-h-9 !px-3 !py-2 bg-[var(--app-support-soft)] hover:brightness-95 text-[var(--app-text-primary)] border border-[var(--app-border-color)] !rounded-[12px] !text-xs !font-bold !gap-1.5 shrink-0"
             title="Verificar e enviar lembretes automáticos de WhatsApp aos clientes com horário nas próximas 2 horas"
           >
             <BellRing className={`w-3.5 h-3.5 ${triggeringReminders ? 'animate-bounce' : ''}`} strokeWidth={2} />
             <span>{triggeringReminders ? 'Enviando...' : 'Lembretes WhatsApp'}</span>
-          </button>
+          </GlassButton>
 
-          <button
+          <GlassButton
             onClick={() => {
               setSelectedServiceIds(services[0] ? [services[0].id] : []);
               setBarberId(selectedBarberId !== 'all' ? selectedBarberId : barbers[0]?.id || '');
@@ -830,11 +840,13 @@ export const AgendaView: React.FC<AgendaViewProps> = ({
               setAddModalError('');
               setShowAddModal(true);
             }}
-            className="px-3.5 py-2 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] font-bold rounded-[12px] text-xs flex items-center gap-1.5 transition-all active:scale-95 shrink-0"
+            material="tinted"
+            size="md"
+            className="!h-auto !min-h-9 !px-3.5 !py-2 bg-[var(--brand-color)] hover:brightness-105 text-[var(--brand-contrast-color)] !font-bold !rounded-[12px] !text-xs !gap-1.5 shrink-0"
           >
             <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
             <span>Agendar</span>
-          </button>
+          </GlassButton>
         </div>
       </div>
 
