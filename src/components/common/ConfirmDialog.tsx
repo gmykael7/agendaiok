@@ -119,9 +119,7 @@ function DialogOverlay({
         className="w-full max-w-sm animate-fadeIn focus:outline-none"
       >
         <GlassCard
-          material="clear"
-          tint={0.86}
-          blur={6}
+          material="tinted"
           className="w-full !rounded-[24px] border border-[rgb(0_0_0_/_0.12)] dark:border-[rgb(255_255_255_/_0.12)] bg-[var(--app-surface-color,#1c1c20)] p-5 text-[var(--app-text-primary,#f8fafc)] shadow-2xl"
         >
           <h2 id={titleId} className="text-base font-black text-[var(--app-text-primary,#ffffff)]">
@@ -136,11 +134,10 @@ function DialogOverlay({
                 type="button"
                 autoFocus={Boolean(request.danger)}
                 onClick={() => onClose(false)}
-                material="clear"
-                tint={0.7}
+                material="tinted"
                 size="md"
                 pull={false}
-                className="!h-auto !min-h-11 !rounded-full border border-[var(--app-border-color,rgb(255_255_255/0.12))] !px-5 !text-sm !font-bold text-[var(--app-text-primary,#e2e8f0)] transition hover:bg-[var(--app-support-soft,rgb(255_255_255/0.06))]"
+                className="!h-auto !min-h-11 !rounded-full border border-[var(--app-border-color,rgb(255_255_255/0.12))] bg-[var(--app-surface-dark,rgb(255_255_255/0.08))] !px-5 !text-sm !font-bold text-[var(--app-text-primary,#e2e8f0)] transition hover:bg-[var(--app-support-soft,rgb(255_255_255/0.12))]"
               >
                 {request.cancelLabel || 'Cancelar'}
               </GlassButton>
